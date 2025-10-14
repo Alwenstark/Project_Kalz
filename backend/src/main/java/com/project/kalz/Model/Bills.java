@@ -35,6 +35,9 @@ public class Bills {
     @Column(name = "total_amount", precision = 10, scale = 2)
     private BigDecimal total_amount;
 
+    @Column(name = "diesel_amount", precision = 10, scale = 2)
+    private BigDecimal diesel_amount;
+
     @Column(name = "total_ton", nullable = false)
     private double total_ton;
 
