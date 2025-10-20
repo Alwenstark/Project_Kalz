@@ -10,7 +10,7 @@ const AddTruck = () => {
   const [formTransport] = Form.useForm();
   const [formVehicle] = Form.useForm();
 
-  const backendUrl = 'http://localhost:8080'; // Adjust your backend URL
+  const backendUrl = 'http://localhost:8080'; 
 
   // Load transports and vehicles from backend on mount
   useEffect(() => {
