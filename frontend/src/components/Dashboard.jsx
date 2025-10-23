@@ -1,53 +1,71 @@
-import React, { useState } from 'react';
+import React, { useEffect } from 'react';
 import { Row, Col, Card, Statistic, Table } from 'antd';
 import { TruckOutlined, FileTextOutlined, DollarOutlined } from '@ant-design/icons';
 import dayjs from 'dayjs';
+import { useSelector, useDispatch } from 'react-redux';
+import { getTrucks, getTransports } from '../appRedux/actions/AddTruck';
+import { getRates } from '../appRedux/actions/Rates'; // import rates action
 
 const Dashboard = () => {
-  // Summary stats
-  const [stats, setStats] = useState({
-    totalVehicles: 5,
-    totalTransports: 3,
-    unpaidBills: 4,
-    paidBills: 6,
-  });
+  const dispatch = useDispatch();
 
-  // Weekday & Sunday rates (example)
-  const [rates, setRates] = useState({
-    weekdayRate: 500,
-    sundayRate: 600,
-  });
+  // ✅ Trucks & Transports from Redux
+  const { transports = [], trucks = [] } = useSelector((state) => state.addtruck || {});
+  const transportsArray = Array.isArray(transports.data) ? transports.data : transports;
+  const trucksArray = Array.isArray(trucks.data) ? trucks.data : trucks;
 
-  // Sample bills data
-  const [bills, setBills] = useState([
+  // ✅ Rates from Redux
+  const { rates = {} } = useSelector((state) => state.rates || {});
+
+  console.log("rates:", rates)
+
+  // Fetch data on mount
+  useEffect(() => {
+    dispatch(getTransports());
+    dispatch(getTrucks());
+    dispatch(getRates()); // fetch rates
+  }, [dispatch]);
+
+  // Sample bills data (unchanged)
+  const bills = [
     { key: 1, transportName: 'Transport1', vehicleNo: 'TN01AB1234', balanceAmount: 5000, date: '2025-10-07', pay: 'Cash' },
     { key: 2, transportName: 'Transport2', vehicleNo: 'TN02CD5678', balanceAmount: 7500, date: '2025-10-08', pay: '' },
     { key: 3, transportName: 'Transport3', vehicleNo: 'TN03EF9012', balanceAmount: 6000, date: '2025-10-09', pay: 'G-Pay' },
-  ]);
+  ];
 
-  // Diesel table data
-  const [dieselData, setDieselData] = useState([
+  const dieselData = [
     { key: 1, vehicleNo: 'TN01AB1234', diesel: 3000 },
     { key: 2, vehicleNo: 'TN02CD5678', diesel: 2500 },
     { key: 3, vehicleNo: 'TN03EF9012', diesel: 2800 },
-  ]);
+  ];
 
   // Last week bills
   const lastWeek = dayjs().subtract(7, 'day');
-  const lastWeekBills = bills.filter(bill => dayjs(bill.date).isAfter(lastWeek));
+  const lastWeekBills = bills.filter((bill) => dayjs(bill.date).isAfter(lastWeek));
 
   const billsColumns = [
     { title: 'Bill Date', dataIndex: 'date', key: 'date' },
     { title: 'Transport Name', dataIndex: 'transportName', key: 'transportName' },
     { title: 'Vehicle No', dataIndex: 'vehicleNo', key: 'vehicleNo' },
     { title: 'Balance Amount', dataIndex: 'balanceAmount', key: 'balanceAmount' },
-    { title: 'Mode of Pay', dataIndex: 'pay', key: 'pay', render: text => text || '-' },
+    { title: 'Mode of Pay', dataIndex: 'pay', key: 'pay', render: (text) => text || '-' },
   ];
 
   const dieselColumns = [
     { title: 'Vehicle No', dataIndex: 'vehicleNo', key: 'vehicleNo' },
     { title: 'Diesel Amount', dataIndex: 'diesel', key: 'diesel' },
   ];
+
+  // Calculate stats dynamically from Redux state
+  const totalVehicles = trucksArray.length;
+  const totalTransports = transportsArray.length;
+  const unpaidBills = bills.filter((b) => !b.pay).length;
+  const paidBills = bills.filter((b) => b.pay).length;
+
+  // Rates from Redux
+  const weekdayRate = rates?.data?.weekdayRate || 0;
+  const sundayRate = rates?.data?.sundayRate || 0;
+
 
   return (
     <div style={{ padding: 20 }}>
@@ -59,7 +77,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Total Vehicles"
-              value={stats.totalVehicles}
+              value={totalVehicles}
               prefix={<TruckOutlined />}
             />
           </Card>
@@ -69,7 +87,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Total Transports"
-              value={stats.totalTransports}
+              value={totalTransports}
               prefix={<TruckOutlined />}
             />
           </Card>
@@ -79,7 +97,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Unpaid Bills"
-              value={stats.unpaidBills}
+              value={unpaidBills}
               valueStyle={{ color: 'red' }}
               prefix={<FileTextOutlined />}
             />
@@ -90,7 +108,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Paid Bills"
-              value={stats.paidBills}
+              value={paidBills}
               valueStyle={{ color: 'green' }}
               prefix={<FileTextOutlined />}
             />
@@ -104,7 +122,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Weekday Rate"
-              value={rates.weekdayRate}
+              value={weekdayRate}
               prefix={<DollarOutlined />}
             />
           </Card>
@@ -114,7 +132,7 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Sunday Rate"
-              value={rates.sundayRate}
+              value={sundayRate}
               prefix={<DollarOutlined />}
             />
           </Card>

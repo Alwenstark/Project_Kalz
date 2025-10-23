@@ -1,7 +1,9 @@
 // src/components/Navbar.jsx
-import React, { useState } from 'react';
-import { Layout, Typography, Modal, Form, InputNumber, Button, Switch } from 'antd';
+import React, { useState, useEffect } from 'react';
+import { Layout, Typography, Modal, Form, InputNumber, Button, Switch, message } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
+import { useSelector, useDispatch } from 'react-redux';
+import { getRates, addRates } from '../appRedux/actions/Rates';
 
 const { Header } = Layout;
 const { Title } = Typography;
@@ -10,17 +12,52 @@ const Navbar = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [extraRates, setExtraRates] = useState(false);
   const [form] = Form.useForm();
+  const dispatch = useDispatch();
 
-  const openModal = () => setIsModalOpen(true);
+  // Get rates from Redux
+  const { rates = {} } = useSelector((state) => state.rates || {});
+  const ratesData = rates?.data || {};
+
+  // Fetch rates on mount
+  useEffect(() => {
+    dispatch(getRates());
+  }, [dispatch]);
+
+  // Determine if Extra Rates should be auto-enabled
+  const hasExtraRates =
+    (ratesData.weekdayRate1 && ratesData.weekdayRate1 > 0) ||
+    (ratesData.sundayRate1 && ratesData.sundayRate1 > 0);
+
+  // Open modal and set form values
+  const openModal = () => {
+    form.setFieldsValue({
+      weekRate: ratesData.weekdayRate || 0,
+      sundayRate: ratesData.sundayRate || 0,
+      weekRate2: ratesData.weekdayRate1 || 0,
+      sundayRate2: ratesData.sundayRate1 || 0,
+    });
+
+    setExtraRates(hasExtraRates); // auto-enable if rate2 has values
+    setIsModalOpen(true);
+  };
+
   const closeModal = () => setIsModalOpen(false);
 
-  const onFinish = (values) => {
-    console.log('Rates updated:', values);
-    Modal.success({
-      title: 'Success',
-      content: 'Rates updated successfully!',
-    });
-    closeModal();
+  const onFinish = async (values) => {
+    try {
+      const payload = {
+        weekdayRate: values.weekRate,
+        sundayRate: values.sundayRate,
+        weekdayRate1: values.weekRate2 || 0,
+        sundayRate1: values.sundayRate2 || 0,
+      };
+
+      await dispatch(addRates(payload));
+      message.success('Rates updated successfully!');
+      closeModal();
+    } catch (error) {
+      message.error('Failed to update rates!');
+    }
   };
 
   return (
@@ -51,7 +88,6 @@ const Navbar = () => {
           Transport Management
         </Title>
 
-        {/* Settings Icon */}
         <SettingOutlined
           style={{ fontSize: '1.5rem', color: '#fff', cursor: 'pointer' }}
           onClick={openModal}
@@ -83,7 +119,10 @@ const Navbar = () => {
           </Form.Item>
 
           <Form.Item label="Enable Extra Rates">
-            <Switch checked={extraRates} onChange={setExtraRates} />
+            <Switch
+              checked={extraRates} // automatically reflects rate2 values
+              onChange={setExtraRates}
+            />
           </Form.Item>
 
           {extraRates && (
