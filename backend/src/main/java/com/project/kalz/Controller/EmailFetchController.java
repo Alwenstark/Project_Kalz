@@ -16,8 +16,8 @@ public class EmailFetchController {
     }
 
     @GetMapping("/fetch")
-    public String fetchEmails() {
-        emailFetchService.fetchEmails();
+    public String heartBeat() {
+        emailFetchService.heartBeat();
         return "✅ Email fetch triggered successfully!";
     }
 }

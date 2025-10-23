@@ -1,13 +1,15 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Table, Button, Space, Modal, InputNumber, Form, Checkbox, message, Upload } from 'antd';
 import { UploadOutlined } from '@ant-design/icons';
+import { useDispatch, useSelector } from 'react-redux';
+import { getBills } from '../appRedux/actions/Bills'; // your Redux action
 
 const Calculator = () => {
-  const [billVehicles, setBillVehicles] = useState([
-    { key: 1, vehicleNo: 'TN01AB1234', weekRate: 500, sundayRate: 600, status: 'Pending' },
-    { key: 2, vehicleNo: 'TN02CD5678', weekRate: 400, sundayRate: 500, status: 'Done' },
-  ]);
+  const dispatch = useDispatch();
+  const billsData = useSelector((state) => state.bills.data); // fetched bills from Redux
+  const loading = useSelector((state) => state.bills.loading);
 
+  const [billVehicles, setBillVehicles] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
   const [form] = Form.useForm();
@@ -26,6 +28,21 @@ const Calculator = () => {
       sundayAmount: 12000,
     },
   ];
+
+  // Update billVehicles when billsData changes
+  useEffect(() => {
+    if (billsData && billsData.length > 0) {
+      setBillVehicles(
+        billsData.map((b, index) => ({
+          key: index + 1,
+          vehicleNo: b.vehicleNo,
+          weekRate: b.weekRate,
+          sundayRate: b.sundayRate,
+          status: b.status || 'Pending',
+        }))
+      );
+    }
+  }, [billsData]);
 
   const handleCalculateClick = (record) => {
     setSelectedVehicle(record);
@@ -47,17 +64,13 @@ const Calculator = () => {
     );
   };
 
-  // Fetch bills from email (placeholder function)
   const fetchBills = () => {
-    message.info('Fetching bills from email...');
-    // Implement email fetching logic here
+    dispatch(getBills());
   };
 
-  // Upload file handler
   const handleUpload = (file) => {
     message.success(`${file.name} uploaded!`);
-    // Implement Excel parsing and table update here
-    return false; // Prevent automatic upload
+    return false; // prevent automatic upload
   };
 
   const vehicleColumns = [
@@ -67,7 +80,7 @@ const Calculator = () => {
       key: 'action',
       render: (_, record) => (
         <Button
-          type={record.status === 'Done' ? 'default' : 'primary'} // ← key change
+          type={record.status === 'Done' ? 'default' : 'primary'}
           onClick={() => handleCalculateClick(record)}
         >
           {record.status === 'Done' ? 'Show Bill' : 'Calculate'}
@@ -79,18 +92,12 @@ const Calculator = () => {
       dataIndex: 'status',
       key: 'status',
       render: (status) => (
-        <span
-          style={{
-            color: status === 'Pending' ? 'red' : 'green',
-            fontWeight: 'bold',
-          }}
-        >
+        <span style={{ color: status === 'Pending' ? 'red' : 'green', fontWeight: 'bold' }}>
           {status}
         </span>
       ),
     },
   ];
-
 
   const totalTrips = trips.reduce((sum, t) => sum + t.weeklyTrips + t.sundayTrips, 0);
   const totalWeekAmount = trips.reduce((sum, t) => sum + t.weekAmount, 0);
@@ -99,12 +106,10 @@ const Calculator = () => {
 
   return (
     <div style={{ width: 'auto', padding: 20 }}>
-
       <h2>Calculate Bill</h2>
 
-      {/* Action Buttons */}
       <Space style={{ marginBottom: 20 }}>
-        <Button type="primary" onClick={fetchBills}>
+        <Button type="primary" loading={loading} onClick={fetchBills}>
           Fetch Bills
         </Button>
 
@@ -121,8 +126,6 @@ const Calculator = () => {
         scroll={{ x: 'max-content' }}
       />
 
-
-      {/* Modal */}
       <Modal
         title={
           selectedVehicle
@@ -151,9 +154,7 @@ const Calculator = () => {
           />
 
           <Table
-            dataSource={[
-              { key: 1, totalTrips, totalWeekAmount, totalSundayAmount, totalAmount },
-            ]}
+            dataSource={[{ key: 1, totalTrips, totalWeekAmount, totalSundayAmount, totalAmount }]}
             columns={[
               { title: 'Total Trips', dataIndex: 'totalTrips', key: 'totalTrips' },
               { title: 'Total Week Amount', dataIndex: 'totalWeekAmount', key: 'totalWeekAmount' },
@@ -170,9 +171,7 @@ const Calculator = () => {
           </Form.Item>
 
           <Form.Item>
-            <Checkbox checked={enableTax} onChange={(e) => setEnableTax(e.target.checked)}>
-              TAX
-            </Checkbox>
+            <Checkbox checked={enableTax} onChange={(e) => setEnableTax(e.target.checked)}>TAX</Checkbox>
             <InputNumber
               style={{ width: '100%', marginTop: 5 }}
               min={0}
@@ -183,9 +182,7 @@ const Calculator = () => {
           </Form.Item>
 
           <Form.Item>
-            <Checkbox checked={enableRTO} onChange={(e) => setEnableRTO(e.target.checked)}>
-              RTO
-            </Checkbox>
+            <Checkbox checked={enableRTO} onChange={(e) => setEnableRTO(e.target.checked)}>RTO</Checkbox>
             <InputNumber
               style={{ width: '100%', marginTop: 5 }}
               min={0}
@@ -200,9 +197,7 @@ const Calculator = () => {
 
           <Form.Item>
             <Space>
-              <Button type="primary" htmlType="submit">
-                Save
-              </Button>
+              <Button type="primary" htmlType="submit">Save</Button>
               <Button onClick={() => setModalVisible(false)}>Cancel</Button>
             </Space>
           </Form.Item>

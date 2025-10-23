@@ -22,8 +22,10 @@ public class TruckListService {
     }
 
     public TruckList addTruck(TruckList truck){
+        truck.setVehicleNo(normalizeTruckNo(truck.getVehicleNo()));
         return truckListRepository.save(truck);
     }
+
 
     public List<TruckList> getAllTruckList(){
         return truckListRepository.findAll();
@@ -36,4 +38,10 @@ public class TruckListService {
     public List<TransportList> getAllTransportList(){
         return transportRepository.findAll();
     }
+
+    private String normalizeTruckNo(String truckNo) {
+        if (truckNo == null) return "";
+        return truckNo.replaceAll("\\s+", "").toUpperCase();
+    }
+
 }
