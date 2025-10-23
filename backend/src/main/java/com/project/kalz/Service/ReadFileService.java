@@ -16,19 +16,19 @@ import java.text.DecimalFormat;
 import java.util.*;
 
 @Service
-public class Helper {
+public class ReadFileService {
 
     @Autowired
     private TempRepository tempRepository;
 
-    // Extract and save data, merging LST and Incentive into one row per truck
-    public void extractAndSaveTruckData(String filePath) throws IOException {
-        // Clear table first
-        tempRepository.deleteAll();
+    // --- Extract and Save Data ---
+    public void extractAndSaveTruckData(String filePath, boolean clearTable) throws IOException {
+        if (clearTable) {
+            tempRepository.deleteAll();
+            System.out.println("🧹 Temp table cleared before first insert.");
+        }
 
         List<Map<String, String>> extractedData = extractTruckData(filePath);
-
-        // Merge by TruckNo
         Map<String, Temp> truckMap = new HashMap<>();
 
         for (Map<String, String> row : extractedData) {
@@ -53,13 +53,11 @@ public class Helper {
             truckMap.put(truckNo, temp);
         }
 
-        // Save all merged records
         tempRepository.saveAll(new ArrayList<>(truckMap.values()));
-
-        System.out.println("Temp table cleared and merged data saved. Total records: " + truckMap.size());
+        System.out.println("✅ Data saved from file: " + new File(filePath).getName());
     }
 
-    // --- Excel extraction code ---
+    // --- Excel Extraction ---
     public List<Map<String, String>> extractTruckData(String filePath) throws IOException {
         List<Map<String, String>> result = new ArrayList<>();
         String week = extractWeekFromFileName(filePath);
@@ -119,7 +117,9 @@ public class Helper {
 
     private static Map<String, Integer> getHeaderMap(Row headerRow) {
         Map<String, Integer> map = new HashMap<>();
-        for (Cell cell : headerRow) map.put(getCellValueAsString(cell).trim().toUpperCase(), cell.getColumnIndex());
+        for (Cell cell : headerRow) {
+            map.put(getCellValueAsString(cell).trim().toUpperCase(), cell.getColumnIndex());
+        }
         return map;
     }
 
@@ -133,7 +133,10 @@ public class Helper {
         if (cell == null) return "";
         switch (cell.getCellType()) {
             case STRING -> { return cell.getStringCellValue().trim(); }
-            case NUMERIC -> { return DateUtil.isCellDateFormatted(cell) ? cell.getDateCellValue().toString() : String.valueOf(cell.getNumericCellValue()); }
+            case NUMERIC -> {
+                if (DateUtil.isCellDateFormatted(cell)) return cell.getDateCellValue().toString();
+                return String.valueOf(cell.getNumericCellValue());
+            }
             case BOOLEAN -> { return String.valueOf(cell.getBooleanCellValue()); }
             default -> { return ""; }
         }
@@ -164,5 +167,58 @@ public class Helper {
         String month = cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, Locale.ENGLISH).toUpperCase();
         int year = cal.get(Calendar.YEAR);
         return String.format("%02d-%s-%d", day, month, year);
+    }
+
+    // --- Process All Uploaded Files ---
+    public void processAllUploadedFiles() {
+        String folderPath = "uploads/";
+        File folder = new File(folderPath);
+
+        if (!folder.exists() || !folder.isDirectory()) {
+            System.out.println("⚠️ Folder not found: " + folderPath);
+            return;
+        }
+
+        File[] files = folder.listFiles((dir, name) ->
+                name.toLowerCase().endsWith(".xls") || name.toLowerCase().endsWith(".xlsx")
+        );
+
+        if (files == null || files.length == 0) {
+            System.out.println("📂 No Excel files found in " + folderPath);
+            return;
+        }
+
+        System.out.println("📑 Found " + files.length + " Excel files to process.");
+
+        boolean clearTable = true; // clear only before first file
+        int processedCount = 0;
+
+        for (File file : files) {
+            String filePath = file.getAbsolutePath();
+            try {
+                System.out.println("🔄 Reading file: " + filePath);
+                extractAndSaveTruckData(filePath, clearTable);
+
+                clearTable = false; // after first file
+                processedCount++;
+
+            } catch (Exception e) {
+                System.out.println("❌ Failed to process file: " + file.getName());
+                e.printStackTrace();
+            }
+        }
+
+        if (processedCount == files.length) {
+            System.out.println("🧹 All files processed successfully. Deleting files...");
+            for (File file : files) {
+                if (file.delete()) {
+                    System.out.println("🗑️ Deleted file: " + file.getName());
+                } else {
+                    System.out.println("⚠️ Could not delete file: " + file.getName());
+                }
+            }
+        }
+
+        System.out.println("✅ All uploaded files processed and cleaned up!");
     }
 }

@@ -17,22 +17,22 @@ public class TruckListController {
     @Autowired
     private TruckListService truckListService;
 
-    @GetMapping("/trucks")
+    @GetMapping("/get/trucks")
     public List<TruckList> getAllTrucks(){
         return truckListService.getAllTruckList();
     }
 
-    @PostMapping("/trucks")
+    @PostMapping("/add/trucks")
     public TruckList addTruck(@RequestBody TruckList truck) {
         return truckListService.addTruck(truck);
     }
 
-    @GetMapping("/transport")
+    @GetMapping("/get/transport")
     public List<TransportList> getAllTransport(){
         return truckListService.getAllTransportList();
     }
 
-    @PostMapping("/transport")
+    @PostMapping("/add/transport")
     public TransportList addTransport(@RequestBody TransportList transport) {
         return truckListService.addTransport(transport);
     }

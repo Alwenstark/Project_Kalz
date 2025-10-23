@@ -66,7 +66,10 @@ const Calculator = () => {
       title: 'Action',
       key: 'action',
       render: (_, record) => (
-        <Button type="primary" onClick={() => handleCalculateClick(record)}>
+        <Button
+          type={record.status === 'Done' ? 'default' : 'primary'} // ← key change
+          onClick={() => handleCalculateClick(record)}
+        >
           {record.status === 'Done' ? 'Show Bill' : 'Calculate'}
         </Button>
       ),
