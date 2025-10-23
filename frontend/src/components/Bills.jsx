@@ -77,6 +77,7 @@ const Bills = () => {
   // Table columns
   const columns = [
     { title: 'Bill Date', dataIndex: 'date', key: 'date', render: (text) => text || '-' },
+    { title: 'Week', dataIndex: 'week', key: 'week'},
     { title: 'Transport Name', dataIndex: 'transportName', key: 'transportName' },
     { title: 'Vehicle Number', dataIndex: 'vehicleNo', key: 'vehicleNo' },
     { title: 'Balance Amount', dataIndex: 'balanceAmount', key: 'balanceAmount' },

@@ -32,7 +32,7 @@ public class ReadFileService {
         Map<String, Temp> truckMap = new HashMap<>();
 
         for (Map<String, String> row : extractedData) {
-            String truckNo = row.get("TruckNo");
+            String truckNo = normalizeTruckNo(row.get("TruckNo"));
             Temp temp = truckMap.getOrDefault(truckNo, new Temp());
             temp.setVehicleNo(truckNo);
             temp.setWeek(convertWeek(row.get("Week")));
@@ -79,7 +79,7 @@ public class ReadFileService {
                     Row row = sheet.getRow(i);
                     if (row == null) continue;
 
-                    String truckNo = getValue(row, headerMap.get("TRUCK NO"));
+                    String truckNo = normalizeTruckNo(getValue(row, headerMap.get("TRUCK NO")));
                     String tripsStr = getValue(row, headerMap.get("TRIPS"));
                     String net2Str = getValue(row, headerMap.get("SUM OF NET2"));
 
@@ -220,5 +220,10 @@ public class ReadFileService {
         }
 
         System.out.println("✅ All uploaded files processed and cleaned up!");
+    }
+
+    private static String normalizeTruckNo(String truckNo) {
+        if (truckNo == null) return "";
+        return truckNo.replaceAll("\\s+", "").toUpperCase();
     }
 }

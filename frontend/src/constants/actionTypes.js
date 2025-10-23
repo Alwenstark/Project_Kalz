@@ -21,3 +21,7 @@ export const GET_RATES_ERROR = "GET_RATES_ERROR";
 export const ADD_RATES = "ADD_RATES";
 export const ADD_RATES_SUCCESS = "ADD_RATES_SUCCESS";
 export const ADD_RATES_ERROR = "ADD_RATES_ERROR";
+
+export const GET_BILLS = "GET_BILLS";
+export const GET_BILLS_SUCCESS = "GET_BILLS_SUCCESS";
+export const GET_BILLS_ERROR = "GET_BILLS_ERROR";

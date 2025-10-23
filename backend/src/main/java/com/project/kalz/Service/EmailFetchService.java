@@ -3,6 +3,8 @@ package com.project.kalz.Service;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.*;
 import jakarta.mail.search.*;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
@@ -13,8 +15,12 @@ import java.util.Calendar;
 import java.util.Date;
 import java.util.Properties;
 
+@Slf4j
 @Service
 public class EmailFetchService {
+
+    @Autowired
+    private ReadFileService readFileService;
 
     private static final String HOST = "imap.gmail.com";
     private static final String USERNAME = "alwenperara44@gmail.com";
@@ -43,12 +49,17 @@ public class EmailFetchService {
         }
     }
 
-    // ✅ Public method called by controller
-    public void fetchEmails() {
+    public void heartBeat() {
         String sender = "perara2073@gmail.com";
         Date lastProcessedDate = getLastProcessedDateFromDB();
         fetchEmailsFromSender(sender, lastProcessedDate);
         updateLastProcessedDateInDB(new Date());
+        try {
+            readFileService.processAllUploadedFiles();
+            System.out.println("All uploaded Excel files processed and deleted successfully!");
+        } catch (Exception e) {
+            log.error("error: ", e);
+        }
     }
 
     public void fetchEmailsFromSender(String senderEmail, Date lastProcessedDate) {

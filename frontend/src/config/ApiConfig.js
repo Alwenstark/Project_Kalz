@@ -10,6 +10,9 @@ export const APICONFIG = Object.freeze({
   RATES:{
     GET_RATES:"/getRates",
     ADD_RATES:"/setRates"
+  },
+  BILLS:{
+    GET_BILLS:"/fetch"
   }
 
 
