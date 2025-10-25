@@ -1,5 +1,7 @@
 package com.project.kalz.Model;
 
+import com.project.kalz.Model.Enum.TripType;
+import com.project.kalz.Model.Enum.Week;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -29,6 +31,9 @@ public class Temp {
 
     @Enumerated(EnumType.STRING)
     private Week week;
+
+    @Enumerated(EnumType.STRING)
+    private TripType tripType;
 
     private String date;
 }

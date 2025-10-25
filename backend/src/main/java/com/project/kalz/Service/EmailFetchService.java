@@ -1,11 +1,15 @@
 package com.project.kalz.Service;
 
+import com.project.kalz.Model.ProcessedFile;
+import com.project.kalz.Repository.ProcessedFileRepository;
+import com.project.kalz.Repository.TempRepository;
 import jakarta.annotation.PostConstruct;
 import jakarta.mail.*;
 import jakarta.mail.search.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import com.project.kalz.Model.Temp;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -13,6 +17,7 @@ import java.io.InputStream;
 import java.text.SimpleDateFormat;
 import java.util.Calendar;
 import java.util.Date;
+import java.util.Optional;
 import java.util.Properties;
 
 @Slf4j
@@ -22,10 +27,19 @@ public class EmailFetchService {
     @Autowired
     private ReadFileService readFileService;
 
+    @Autowired
+    private TempRepository tempRepository;
+
+    @Autowired
+    private CalculationService calculationService;
+
+    @Autowired
+    private ProcessedFileRepository processedFileRepository;
+
     private static final String HOST = "imap.gmail.com";
     private static final String USERNAME = "alwenperara44@gmail.com";
     private static final String PASSWORD = "rnfkexrzidxbufqu";
-    private static final String SAVE_DIR = "uploads/";
+    private static final String SAVE_DIR = "temps/";
 
     private Store store;
 
@@ -52,17 +66,30 @@ public class EmailFetchService {
     public void heartBeat() {
         String sender = "perara2073@gmail.com";
         Date lastProcessedDate = getLastProcessedDateFromDB();
-        fetchEmailsFromSender(sender, lastProcessedDate);
-        updateLastProcessedDateInDB(new Date());
+
+        // ✅ Returns true if new files were downloaded
+        boolean newFilesProcessed = fetchEmailsFromSender(sender, lastProcessedDate);
+
+        if (!newFilesProcessed) {
+            System.out.println("💤 No new files to process. Heartbeat ends here.");
+            return;
+        }
+
         try {
             readFileService.processAllUploadedFiles();
-            System.out.println("All uploaded Excel files processed and deleted successfully!");
+            System.out.println("✅ All uploaded Excel files processed and deleted successfully!");
         } catch (Exception e) {
-            log.error("error: ", e);
+            log.error("❌ Error processing files: ", e);
         }
+
+        calculationService.calculateAndSaveBills();
+        System.out.println("✅ Bills calculated and saved successfully.");
     }
 
-    public void fetchEmailsFromSender(String senderEmail, Date lastProcessedDate) {
+
+    public boolean fetchEmailsFromSender(String senderEmail, Date lastProcessedDate) {
+        boolean newFilesProcessed = false;
+
         try {
             if (store == null || !store.isConnected()) {
                 System.out.println("⚠️ Store disconnected. Reconnecting...");
@@ -72,10 +99,8 @@ public class EmailFetchService {
             Folder inbox = store.getFolder("INBOX");
             inbox.open(Folder.READ_ONLY);
 
-            // Determine date range
-            Date startDate;
-            Date endDate;
-
+            // Date range logic (same as before)
+            Date startDate, endDate;
             if (lastProcessedDate != null) {
                 Calendar cal = Calendar.getInstance();
                 cal.setTime(lastProcessedDate);
@@ -104,20 +129,22 @@ public class EmailFetchService {
             System.out.println("📆 Fetching emails from: " + startDate + " to " + endDate +
                     " from sender: " + senderEmail);
 
-            // ✅ Use combined search filter (Sender + Date Range)
-            SearchTerm senderTerm = new FromStringTerm(senderEmail);
-            SearchTerm startTerm = new ReceivedDateTerm(ComparisonTerm.GE, startDate);
-            SearchTerm endTerm = new ReceivedDateTerm(ComparisonTerm.LE, endDate);
-            SearchTerm finalTerm = new AndTerm(senderTerm, new AndTerm(startTerm, endTerm));
+            SearchTerm finalTerm = new AndTerm(
+                    new FromStringTerm(senderEmail),
+                    new AndTerm(
+                            new ReceivedDateTerm(ComparisonTerm.GE, startDate),
+                            new ReceivedDateTerm(ComparisonTerm.LE, endDate)
+                    )
+            );
 
             Message[] messages = inbox.search(finalTerm);
-
-            System.out.println("📬 Found " + messages.length + " emails from " + senderEmail +
-                    " in the period");
+            System.out.println("📬 Found " + messages.length + " emails from " + senderEmail);
 
             for (Message message : messages) {
                 System.out.println("✅ Processing email | Subject: " + message.getSubject());
-                processAttachments(message);
+                // ✅ Returns true if at least one new file is processed
+                boolean fileProcessed = processAttachments(message);
+                newFilesProcessed = newFilesProcessed || fileProcessed;
             }
 
             inbox.close(false);
@@ -126,6 +153,8 @@ public class EmailFetchService {
             e.printStackTrace();
             System.out.println("❌ Error fetching emails: " + e.getMessage());
         }
+
+        return newFilesProcessed;
     }
 
 
@@ -141,60 +170,64 @@ public class EmailFetchService {
         return false;
     }
 
-    private void processAttachments(Message message) throws Exception {
-        if (message.getContentType().contains("multipart")) {
-            Multipart multipart = (Multipart) message.getContent();
-            for (int i = 0; i < multipart.getCount(); i++) {
-                BodyPart bodyPart = multipart.getBodyPart(i);
-                if (Part.ATTACHMENT.equalsIgnoreCase(bodyPart.getDisposition()) &&
-                        (bodyPart.getFileName().endsWith(".xls") || bodyPart.getFileName().endsWith(".xlsx"))) {
+    private boolean processAttachments(Message message) throws Exception {
+        boolean newFileProcessed = false;
 
-                    File dir = new File(SAVE_DIR);
-                    if (!dir.exists()) dir.mkdirs();
+        if (!message.isMimeType("multipart/*")) return false;
 
-                    String originalName = bodyPart.getFileName();
-                    File existingFile = new File(SAVE_DIR + originalName);
+        Multipart multipart = (Multipart) message.getContent();
+        for (int i = 0; i < multipart.getCount(); i++) {
+            BodyPart bodyPart = multipart.getBodyPart(i);
+            if (!Part.ATTACHMENT.equalsIgnoreCase(bodyPart.getDisposition())) continue;
 
-                    // ✅ Check if file already exists
-                    if (existingFile.exists()) {
-                        System.out.println("⚠️ Skipping duplicate file: " + originalName);
-                        continue;
-                    }
+            String originalName = bodyPart.getFileName();
+            if (!originalName.endsWith(".xls") && !originalName.endsWith(".xlsx")) continue;
 
-                    // ✅ Optional: check attachment size (extra safety)
-                    long size = bodyPart.getSize();
-                    if (existingFile.exists() && existingFile.length() == size) {
-                        System.out.println("⚠️ Skipping same-size file: " + originalName);
-                        continue;
-                    }
+            if (isFileProcessed(originalName)) continue;
 
-                    // ✅ Save only new files
-                    String timestamp = new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date());
-                    String filePath = SAVE_DIR + originalName; // same name, no timestamp this time
+            File dir = new File(SAVE_DIR);
+            if (!dir.exists()) dir.mkdirs();
 
-                    try (InputStream is = bodyPart.getInputStream();
-                         FileOutputStream fos = new FileOutputStream(filePath)) {
-                        byte[] buf = new byte[4096];
-                        int bytesRead;
-                        while ((bytesRead = is.read(buf)) != -1) {
-                            fos.write(buf, 0, bytesRead);
-                        }
-                    }
+            File file = new File(SAVE_DIR + originalName);
+            try (InputStream is = bodyPart.getInputStream();
+                 FileOutputStream fos = new FileOutputStream(file)) {
+                byte[] buf = new byte[4096];
+                int bytesRead;
+                while ((bytesRead = is.read(buf)) != -1) fos.write(buf, 0, bytesRead);
+            }
 
-                    System.out.println("💾 Saved new attachment: " + filePath);
+            System.out.println("💾 Saved new attachment: " + file.getName());
+
+            processedFileRepository.save(new ProcessedFile(null, originalName, new Date()));
+            newFileProcessed = true; // ✅ Mark that we processed at least one new file
+        }
+
+        return newFileProcessed;
+    }
+
+
+    public boolean isFileProcessed(String fileName) {
+        boolean exists = processedFileRepository.existsByFileName(fileName);
+        if (exists) {
+            System.out.println("⚠️ File already processed: " + fileName);
+        }
+        return exists;
+    }
+
+    private Date getLastProcessedDateFromDB() {
+        Optional<Temp> optionalTemp = tempRepository.findTopByOrderByIdDesc();
+        if (optionalTemp.isPresent()) {
+            Temp temp = optionalTemp.get();
+            if (temp.getDate() != null && temp.getDate().contains("to")) {
+                String toDateStr = temp.getDate().split("to")[1].trim();
+                try {
+                    return new SimpleDateFormat("dd/MM/yyyy").parse(toDateStr);
+                } catch (Exception e) {
+                    e.printStackTrace();
                 }
             }
         }
-    }
-
-
-    // TODO: replace with real DB fetch
-    private Date getLastProcessedDateFromDB() {
         return null;
     }
 
-    // TODO: replace with real DB update
-    private void updateLastProcessedDateInDB(Date date) {
-        System.out.println("✅ Last processed date updated to: " + date);
-    }
 }

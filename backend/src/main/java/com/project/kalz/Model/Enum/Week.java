@@ -1,4 +1,4 @@
-package com.project.kalz.Model;
+package com.project.kalz.Model.Enum;
 
 public enum Week {
     WEEK1,

@@ -26,7 +26,6 @@ public class TruckListService {
         return truckListRepository.save(truck);
     }
 
-
     public List<TruckList> getAllTruckList(){
         return truckListRepository.findAll();
     }

@@ -1,6 +1,33 @@
 import { call, put, takeEvery } from 'redux-saga/effects';
-import { GET_BILLS, GET_BILLS_SUCCESS, GET_BILLS_ERROR } from '../../constants/actionTypes';
+import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR ,GET_DRAFTBILLS,GET_DRAFTBILLS_SUCCESS,GET_DRAFTBILLS_ERROR,GET_BILLS,GET_BILLS_SUCCESS,GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR} from '../../constants/actionTypes';
 import { BILLS_SERVICE } from '../../services/Bills';
+
+function* fetchBillsAsync() {
+    try {
+        const data = yield call(BILLS_SERVICE.FETCH_BILLS);
+        yield put({ type: FETCH_BILLS_SUCCESS, payload: data });
+        yield put({ type: GET_DRAFTBILLS });
+    } catch (error) {
+        yield put({ type: FETCH_BILLS_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* fetchBills() {
+    yield takeEvery(FETCH_BILLS, fetchBillsAsync);
+}
+
+function* getDraftBillsAsync() {
+    try {
+        const data = yield call(BILLS_SERVICE.GET_DRAFTBILLS);
+        yield put({ type: GET_DRAFTBILLS_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({ type: GET_DRAFTBILLS_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* getDraftBills() {
+    yield takeEvery(GET_DRAFTBILLS, getDraftBillsAsync);
+}
 
 function* getBillsAsync() {
     try {
@@ -13,4 +40,17 @@ function* getBillsAsync() {
 
 export function* getBills() {
     yield takeEvery(GET_BILLS, getBillsAsync);
+}
+
+function* calculateBillAsync(action) {
+    try {
+        const data = yield call(BILLS_SERVICE.CALCULATE, action.payload);
+        yield put({ type:CALCULATE_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({ type: CALCULATE_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* calculateBill() {
+    yield takeEvery(CALCULATE, calculateBillAsync);
 }
