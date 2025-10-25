@@ -1,18 +1,45 @@
-import { GET_BILLS, GET_BILLS_SUCCESS, GET_BILLS_ERROR } from '../../constants/actionTypes';
+import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR, GET_DRAFTBILLS, GET_DRAFTBILLS_SUCCESS, GET_DRAFTBILLS_ERROR, GET_BILLS, GET_BILLS_SUCCESS, GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR } from '../../constants/actionTypes';
 
 const INIT_STATE = {
     bills: [],
+    draftbills: [],
+    totalBills: [],
     loading: false,
+    fetchSuccess: false,
     error: null,
 };
 
 const Bills = (state = INIT_STATE, action) => {
-    switch(action.type) {
+    switch (action.type) {
+        case FETCH_BILLS:
+            return { ...state, loading: true, error: null };
+        case FETCH_BILLS_SUCCESS:
+            return { ...state, loading: false, fetchSuccess: true, bills: action.payload, error: null };
+        case FETCH_BILLS_ERROR:
+            return { ...state, loading: false, error: action.payload };
+        case GET_DRAFTBILLS:
+            return { ...state, loading: true, error: null };
+        case GET_DRAFTBILLS_SUCCESS:
+            return { ...state, loading: false, draftbills: action.payload, error: null };
+        case GET_DRAFTBILLS_ERROR:
+            return { ...state, loading: false, error: action.payload };
         case GET_BILLS:
             return { ...state, loading: true, error: null };
         case GET_BILLS_SUCCESS:
-            return { ...state, loading: false, bills: action.payload, error: null };
+            return { ...state, loading: false, totalBills: action.payload, error: null };
         case GET_BILLS_ERROR:
+            return { ...state, loading: false, error: action.payload };
+        case CALCULATE:
+            return { ...state, loading: true, error: null };
+        case CALCULATE_SUCCESS:
+            return {
+                ...state, loading: false, totalBills: state.totalBills.map(bill =>
+                    bill.vehicleNo === action.payload.vehicleNo && bill.billDate === action.payload.billDate
+                        ? action.payload
+                        : bill
+                ), error: null
+            };
+        case CALCULATE_ERROR:
             return { ...state, loading: false, error: action.payload };
         default:
             return state;

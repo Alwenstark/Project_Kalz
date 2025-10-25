@@ -1,15 +1,12 @@
 package com.project.kalz.Service;
 
 import com.project.kalz.Model.*;
-import com.project.kalz.Repository.CalculationRepository;
-import com.project.kalz.Repository.TruckListRepository;
-import com.project.kalz.Repository.TempRepository;
-import com.project.kalz.Repository.RateRepository;
+import com.project.kalz.Model.Enum.Status;
+import com.project.kalz.Repository.*;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 
@@ -28,6 +25,9 @@ public class CalculationService {
     @Autowired
     private RateRepository rateRepository;
 
+    @Autowired
+    private BillsService billsService;
+
     public void calculateAndSaveBills() {
 
         List<Temp> temps = tempRepository.findAll();
@@ -40,6 +40,15 @@ public class CalculationService {
             Optional<TruckList> truckOpt = truckListRepository.findByVehicleNo(temp.getVehicleNo());
             String transportName = truckOpt.map(TruckList::getTransportName).orElse("Unknown Transport");
 
+            Optional<Calculation> existingBill = calculationRepository.findByVehicleNoAndBillDateAndWeek(
+                    temp.getVehicleNo(), temp.getDate(), temp.getWeek()
+            );
+
+            if (existingBill.isPresent()) {
+                System.out.println("Skipping duplicate for " + temp.getVehicleNo() + " (" + temp.getWeek() + ")");
+                continue;
+            }
+
             double sundayTrips = temp.getLst_trips() - temp.getIncentive_trips();
             double sundayTons = temp.getLst_ton() - temp.getIncentive_ton();
 
@@ -48,7 +57,8 @@ public class CalculationService {
             double totalAmount = weekdayAmount + sundayAmount;
 
             Calculation bill = new Calculation();
-            bill.setBillDate(LocalDate.now());
+            bill.setBillDate(temp.getDate());
+            bill.setWeek(temp.getWeek());
             bill.setTransportName(transportName);
             bill.setVehicleNo(temp.getVehicleNo());
             bill.setWeekday_trip(temp.getLst_trips());
@@ -61,11 +71,15 @@ public class CalculationService {
             bill.setTotal_ton(BigDecimal.valueOf(temp.getLst_ton() + sundayTons));
 
             bill.setTotal_amount(BigDecimal.valueOf(totalAmount));
-            bill.setBalance_amount(BigDecimal.ZERO);
-            bill.setDiesel_amount(BigDecimal.ZERO);
 
-            bill.setMode_of_pay(Status.UNDONE.name());
+            bill.setTripType(temp.getTripType());
+            bill.setStatus(Status.UNDONE);
             calculationRepository.save(bill);
         }
+        billsService.generateFinalBills();
+    }
+
+    public List<Calculation> getAllBills() {
+        return calculationRepository.findAll();
     }
 }

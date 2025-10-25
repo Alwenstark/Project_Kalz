@@ -1,5 +1,9 @@
 package com.project.kalz.Model;
 
+import com.project.kalz.Model.Enum.PaymentMode;
+import com.project.kalz.Model.Enum.Status;
+import com.project.kalz.Model.Enum.TripType;
+import com.project.kalz.Model.Enum.Week;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -7,13 +11,16 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.math.BigDecimal;
-import java.time.LocalDate;
 
 @Entity
 @NoArgsConstructor
 @AllArgsConstructor
 @Getter
 @Setter
+@Table(
+        name = "calculation",
+        uniqueConstraints = @UniqueConstraint(columnNames = {"vehicle_no", "billDate", "week"})
+)
 public class Calculation {
 
     @Id
@@ -21,7 +28,13 @@ public class Calculation {
     private Long id;
 
     @Column(name = "billDate", nullable = false)
-    private LocalDate billDate = LocalDate.now();
+    private String billDate;
+
+    @Enumerated(EnumType.STRING)
+    private Week week;
+
+    @Enumerated(EnumType.STRING)
+    private Status status;
 
     @Column(name = "transport_name", nullable = false)
     private String transportName;
@@ -29,14 +42,8 @@ public class Calculation {
     @Column(name = "vehicle_no", nullable = false)
     private String vehicleNo;
 
-    @Column(name = "balance_amount", precision = 10, scale = 2)
-    private BigDecimal balance_amount;
-
     @Column(name = "total_amount", precision = 10, scale = 2)
     private BigDecimal total_amount;
-
-    @Column(name = "diesel_amount", precision = 10, scale = 2)
-    private BigDecimal diesel_amount;
 
     @Column(name = "weekday_amount", precision = 10, scale = 2)
     private BigDecimal weekday_amount;
@@ -62,6 +69,6 @@ public class Calculation {
     @Column(name = "sunday_trip", nullable = false)
     private double sunday_trip;
 
-    @Column(name = "mode_of_pay", nullable = false)
-    private String mode_of_pay;
+    @Enumerated(EnumType.STRING)
+    private TripType tripType;
 }

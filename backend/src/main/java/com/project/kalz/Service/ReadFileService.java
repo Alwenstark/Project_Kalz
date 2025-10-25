@@ -1,7 +1,8 @@
 package com.project.kalz.Service;
 
 import com.project.kalz.Model.Temp;
-import com.project.kalz.Model.Week;
+import com.project.kalz.Model.Enum.TripType;
+import com.project.kalz.Model.Enum.Week;
 import com.project.kalz.Repository.TempRepository;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
@@ -14,6 +15,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.text.DecimalFormat;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Service
 public class ReadFileService {
@@ -36,7 +39,17 @@ public class ReadFileService {
             Temp temp = truckMap.getOrDefault(truckNo, new Temp());
             temp.setVehicleNo(truckNo);
             temp.setWeek(convertWeek(row.get("Week")));
-            temp.setDate(getCurrentFormattedDate());
+            temp.setDate(row.getOrDefault("FromDate", "") + " to " + row.getOrDefault("ToDate", ""));
+
+            // --- TripType conversion with abbreviation ---
+            String tripTypeStr = row.getOrDefault("TripType", "").toUpperCase().trim();
+            if (!tripTypeStr.isEmpty()) {
+                switch (tripTypeStr) {
+                    case "R" -> temp.setTripType(TripType.ROUND);
+                    case "D" -> temp.setTripType(TripType.STRAIGHT);
+                    default -> System.out.println("⚠️ Unknown TripType: " + tripTypeStr);
+                }
+            }
 
             String sheet = row.get("Sheet");
             int trips = Integer.parseInt(row.get("Trips"));
@@ -69,6 +82,10 @@ public class ReadFileService {
                 Sheet sheet = workbook.getSheet(targetSheet);
                 if (sheet == null) continue;
 
+                Map<String, String> dateRange = extractDateRange(sheet);
+                String fromDate = dateRange.getOrDefault("fromDate", "N/A");
+                String toDate = dateRange.getOrDefault("toDate", "N/A");
+
                 int headerRowIndex = findHeaderRow(sheet);
                 if (headerRowIndex == -1) continue;
 
@@ -82,6 +99,7 @@ public class ReadFileService {
                     String truckNo = normalizeTruckNo(getValue(row, headerMap.get("TRUCK NO")));
                     String tripsStr = getValue(row, headerMap.get("TRIPS"));
                     String net2Str = getValue(row, headerMap.get("SUM OF NET2"));
+                    String tripType = getMergedCellValue(row, headerMap.get("TRIP"), sheet); // <-- merged cell fix
 
                     if (truckNo.isEmpty() || tripsStr.isEmpty() || net2Str.isEmpty()) continue;
 
@@ -91,11 +109,75 @@ public class ReadFileService {
                     rowData.put("TruckNo", truckNo);
                     rowData.put("Trips", String.valueOf((int) Double.parseDouble(tripsStr)));
                     rowData.put("SumOfNet2", new DecimalFormat("0.00").format(Double.parseDouble(net2Str)));
+                    rowData.put("TripType", tripType); // still String here for conversion
+                    rowData.put("FromDate", fromDate);
+                    rowData.put("ToDate", toDate);
                     result.add(rowData);
                 }
             }
         }
         return result;
+    }
+
+    // --- Handle merged cells ---
+    private static String getMergedCellValue(Row row, Integer colIndex, Sheet sheet) {
+        if (colIndex == null) return "";
+        Cell cell = row.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+
+        if (cell != null && cell.getCellType() != CellType.BLANK) {
+            return getCellValueAsString(cell);
+        }
+
+        // Search upwards for merged cell value
+        int currentRow = row.getRowNum();
+        while (currentRow > 0) {
+            currentRow--;
+            Row prevRow = sheet.getRow(currentRow);
+            if (prevRow == null) continue;
+            Cell prevCell = prevRow.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+            if (prevCell != null && prevCell.getCellType() != CellType.BLANK) {
+                return getCellValueAsString(prevCell);
+            }
+        }
+
+        return "";
+    }
+
+    private static Map<String, String> extractDateRange(Sheet sheet) {
+        Map<String, String> dateRange = new HashMap<>();
+        try {
+            for (int r = 0; r < 4; r++) {
+                Row row = sheet.getRow(r);
+                if (row == null) continue;
+
+                for (int c = 0; c < 5; c++) {
+                    Cell cell = row.getCell(c);
+                    if (cell == null || cell.getCellType() != CellType.STRING) continue;
+
+                    String text = cell.getStringCellValue()
+                            .replaceAll("[^\\x20-\\x7E]", " ")
+                            .replaceAll("\\s+", " ")
+                            .trim();
+
+                    if (text.isEmpty()) continue;
+
+                    Pattern pattern = Pattern.compile("(\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4})\\s*(?:to|TO|-|–)\\s*(\\d{1,2}[-/]\\d{1,2}[-/]\\d{2,4})");
+                    Matcher matcher = pattern.matcher(text);
+
+                    if (matcher.find()) {
+                        dateRange.put("fromDate", matcher.group(1));
+                        dateRange.put("toDate", matcher.group(2));
+                        System.out.println("📅 Found date range in cell [" + r + "," + c + "]: " +
+                                matcher.group(1) + " → " + matcher.group(2));
+                        return dateRange;
+                    }
+                }
+            }
+            System.out.println("⚠️ Date range not found in sheet: " + sheet.getSheetName());
+        } catch (Exception e) {
+            System.out.println("❌ Error extracting date range: " + e.getMessage());
+        }
+        return dateRange;
     }
 
     private static Workbook createWorkbook(String filePath, FileInputStream fis) throws IOException {
@@ -161,17 +243,8 @@ public class ReadFileService {
         };
     }
 
-    private static String getCurrentFormattedDate() {
-        Calendar cal = Calendar.getInstance();
-        int day = cal.get(Calendar.DAY_OF_MONTH);
-        String month = cal.getDisplayName(Calendar.MONTH, Calendar.SHORT, Locale.ENGLISH).toUpperCase();
-        int year = cal.get(Calendar.YEAR);
-        return String.format("%02d-%s-%d", day, month, year);
-    }
-
-    // --- Process All Uploaded Files ---
     public void processAllUploadedFiles() {
-        String folderPath = "uploads/";
+        String folderPath = "temps/";
         File folder = new File(folderPath);
 
         if (!folder.exists() || !folder.isDirectory()) {
@@ -190,7 +263,7 @@ public class ReadFileService {
 
         System.out.println("📑 Found " + files.length + " Excel files to process.");
 
-        boolean clearTable = true; // clear only before first file
+        boolean clearTable = true;
         int processedCount = 0;
 
         for (File file : files) {
@@ -199,7 +272,7 @@ public class ReadFileService {
                 System.out.println("🔄 Reading file: " + filePath);
                 extractAndSaveTruckData(filePath, clearTable);
 
-                clearTable = false; // after first file
+                clearTable = false;
                 processedCount++;
 
             } catch (Exception e) {
