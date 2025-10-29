@@ -50,7 +50,7 @@ const MainLayout = () => {
               margin: 0,
               minHeight: '100%',
               marginLeft: 200,            // leave space for sidebar
-              paddingTop: 30,             // <-- add this so content is below navbar
+              paddingTop: 50,             // <-- add this so content is below navbar
               width: 'calc(100% - 200px)',
             }}
           >

@@ -1,12 +1,23 @@
-import React from 'react';
-import ReactDOM from 'react-dom/client';
-import { Provider } from 'react-redux';
-import App from './App';
-import store from './appRedux/store';
+import React from "react";
+import ReactDOM from "react-dom/client";
+import { Provider } from "react-redux";
+import { ConfigProvider, App as AntdApp } from "antd";
+import store from "./appRedux/store"; // ✅ your Redux store
+import NotificationProvider from "./components/NotificationProvider";
+import App from "./App";
+import "antd/dist/reset.css";
 
-const root = ReactDOM.createRoot(document.getElementById('root'));
+const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
-  <Provider store={store}>
-    <App />
-  </Provider>
+  <React.StrictMode>
+    <Provider store={store}>
+      <ConfigProvider>
+        <AntdApp>
+          <NotificationProvider>
+            <App />
+          </NotificationProvider>
+        </AntdApp>
+      </ConfigProvider>
+    </Provider>
+  </React.StrictMode>
 );

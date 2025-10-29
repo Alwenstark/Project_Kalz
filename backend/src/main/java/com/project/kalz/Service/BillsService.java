@@ -4,6 +4,7 @@ import com.project.kalz.Model.Bills;
 import com.project.kalz.Model.Calculation;
 import com.project.kalz.Model.Enum.PaymentMode;
 import com.project.kalz.Model.Enum.Status;
+import com.project.kalz.Model.Enum.TripType;
 import com.project.kalz.Model.WeekBills;
 import com.project.kalz.Repository.BillsRepository;
 import com.project.kalz.Repository.CalculationRepository;
@@ -75,6 +76,10 @@ public class BillsService {
         String transportName = group.get(0).getTransportName();
         var tripType = group.get(0).getTripType();
 
+        boolean hasRound = false;
+        boolean hasStraight = false;
+
+        TripType mergedTripType = null;
         for (Calculation calc : group) {
             totalAmount = totalAmount.add(calc.getTotal_amount());
             totalWeekdayAmount = totalWeekdayAmount.add(calc.getWeekday_amount());
@@ -83,6 +88,29 @@ public class BillsService {
             totalWeekdayTons += calc.getWeekday_ton();
             totalSundayTons = totalSundayTons.add(calc.getSunday_ton());
             totalTrips += calc.getTotal_trips();
+
+            if (calc.getTripType() != null) {
+                switch (calc.getTripType()) {
+                    case ROUND -> hasRound = true;
+                    case STRAIGHT -> hasStraight = true;
+                    case ROUND_AND_STRAIGHT -> {
+                        hasRound = true;
+                        hasStraight = true;
+                    }
+                }
+            }
+
+            String mergedDate = firstDate + " to " + lastDate;
+
+            if (hasRound && hasStraight) {
+                mergedTripType = TripType.ROUND_AND_STRAIGHT;
+            } else if (hasRound) {
+                mergedTripType = TripType.ROUND;
+            } else if (hasStraight) {
+                mergedTripType = TripType.STRAIGHT;
+            } else {
+                mergedTripType = null;
+            }
 
             String[] parts = calc.getBillDate().split(" to ");
             if (parts.length == 2) {
@@ -93,13 +121,14 @@ public class BillsService {
 
         String mergedDate = firstDate + " to " + lastDate;
 
-        // Check if a bill already exists for this vehicle + date range
         Optional<Bills> existingBillOpt = billsRepository.findByVehicleNoAndBillDate(vehicleNo, mergedDate);
         Bills bill = existingBillOpt.orElse(new Bills());
 
         bill.setVehicleNo(vehicleNo);
         bill.setTransportName(transportName);
-        bill.setTripType(tripType);
+
+        bill.setTripType(mergedTripType);
+
         bill.setBillDate(mergedDate);
         bill.setTotal_amount(totalAmount);
         bill.setTotal_weekday_amount(totalWeekdayAmount);
@@ -131,41 +160,83 @@ public class BillsService {
     ) {
         List<Bills> bills = billsRepository.findAllByVehicleNoAndBillDate(vehicleNo, billDate);
         if (bills.isEmpty()) throw new RuntimeException("Bill not found...");
+
         Bills bill = bills.get(0);
-        if (diesel == null) {
-            throw new RuntimeException("Diesel amount is required");
-        }
+
+        if (diesel == null) throw new RuntimeException("Diesel amount is required");
+
         bill.setDiesel_amount(diesel);
-        BigDecimal finalTax = BigDecimal.ZERO;
-        if (taxEnabled) {
-            finalTax = (taxAmount != null) ? taxAmount : BigDecimal.ONE;
-        }
+        BigDecimal finalTax = taxEnabled ? (taxAmount != null ? taxAmount : BigDecimal.ONE) : BigDecimal.ZERO;
         bill.setTax(finalTax);
         bill.setRto(rtoEnabled ? (rtoAmount != null ? rtoAmount : BigDecimal.ZERO) : BigDecimal.ZERO);
+
         BigDecimal balance = bill.getTotal_amount()
                 .subtract(bill.getDiesel_amount())
                 .subtract(bill.getTax())
                 .subtract(bill.getRto());
+
         bill.setBalance_amount(balance);
         bill.setStatus(Status.DONE);
         bill.setMode_of_pay(PaymentMode.UNPAID);
         billsRepository.save(bill);
 
-        List<Calculation> calculations = calculationRepository.findAllByVehicleNo(vehicleNo);
-        for (Calculation calculation : calculations) {
-            calculation.setStatus(Status.DONE);
-        }
-        calculationRepository.saveAll(calculations);
+        // ✅ Update only matching week calculations
+        String[] parts = billDate.split(" to ");
+        if (parts.length == 2) {
+            String billStart = parts[0].trim();
+            String billEnd = parts[1].trim();
 
-        moveCalculationsToWeekBills(bill.getVehicleNo());
+            List<Calculation> calculations = calculationRepository.findAllByVehicleNo(vehicleNo);
+            List<Calculation> matchingCalcs = calculations.stream()
+                    .filter(calc -> {
+                        String[] calcParts = calc.getBillDate().split(" to ");
+                        if (calcParts.length != 2) return false;
+
+                        String calcStart = calcParts[0].trim();
+                        String calcEnd = calcParts[1].trim();
+
+                        return (calcStart.compareTo(billStart) >= 0 && calcEnd.compareTo(billEnd) <= 0);
+                    })
+                    .collect(Collectors.toList());
+
+            for (Calculation calc : matchingCalcs) {
+                calc.setStatus(Status.DONE);
+            }
+            calculationRepository.saveAll(matchingCalcs);
+
+            // ✅ Move only these week calculations to WeekBills
+            moveCalculationsToWeekBills(vehicleNo, billDate);
+        }
 
         return bill;
     }
 
-    private void moveCalculationsToWeekBills(String vehicleNo) {
-        List<Calculation> doneCalculations = calculationRepository.findAllByVehicleNoAndStatus(vehicleNo, Status.DONE);
+    private void moveCalculationsToWeekBills(String vehicleNo, String billDate) {
+        String[] billDateParts = billDate.split(" to ");
+        if (billDateParts.length != 2) return;
 
-        if (doneCalculations.isEmpty()) return; // Nothing to move
+        String billStart = billDateParts[0].trim();
+        String billEnd = billDateParts[1].trim();
+
+        List<Calculation> doneCalculations = calculationRepository
+                .findAllByVehicleNoAndStatus(vehicleNo, Status.DONE)
+                .stream()
+                .filter(calc -> {
+                    String[] calcParts = calc.getBillDate().split(" to ");
+                    if (calcParts.length != 2) return false;
+
+                    String calcStart = calcParts[0].trim();
+                    String calcEnd = calcParts[1].trim();
+
+                    // Include this calculation if its range is within the main bill range
+                    return (calcStart.compareTo(billStart) >= 0 && calcEnd.compareTo(billEnd) <= 0);
+                })
+                .collect(Collectors.toList());
+
+        if (doneCalculations.isEmpty()) {
+            System.out.println("⚠️ No matching week bills found for: " + billDate);
+            return;
+        }
 
         List<WeekBills> weekBillsList = new ArrayList<>();
 
@@ -186,13 +257,13 @@ public class BillsService {
             weekBill.setWeekday_trip(calc.getWeekday_trip());
             weekBill.setSunday_trip(calc.getSunday_trip());
             weekBill.setTripType(calc.getTripType());
-
             weekBillsList.add(weekBill);
         }
 
         weekBillsRepository.saveAll(weekBillsList);
-
         calculationRepository.deleteAll(doneCalculations);
+
+        System.out.println("✅ Moved " + weekBillsList.size() + " week bills for vehicle " + vehicleNo);
     }
 
     public List<Bills> getAllBills() {
