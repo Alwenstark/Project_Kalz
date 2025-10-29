@@ -7,22 +7,29 @@ import {
   InputNumber,
   Form,
   Checkbox,
-  message,
   Upload,
 } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
-import { fetchBills, getDraftBills, getBills, calculateBill } from "../appRedux/actions/Bills";
+import {
+  fetchBills,
+  getDraftBills,
+  getBills,
+  calculateBill,
+} from "../appRedux/actions/Bills";
+import { useNotifier } from "./NotificationProvider";
 
 const Calculator = () => {
   const dispatch = useDispatch();
+  const notify = useNotifier();
+
   const draftBillsData = useSelector((state) => state.bills.draftbills);
   const billsData = useSelector((state) => state.bills.totalBills);
   const loading = useSelector((state) => state.bills.loading);
 
-  const [billVehicles, setBillVehicles] = useState([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [selectedVehicle, setSelectedVehicle] = useState(null);
+  const [isSaveEnabled, setIsSaveEnabled] = useState(false);
   const [form] = Form.useForm();
   const [enableTax, setEnableTax] = useState(false);
   const [enableRTO, setEnableRTO] = useState(false);
@@ -35,99 +42,78 @@ const Calculator = () => {
     dispatch(getBills());
   }, [dispatch]);
 
-  const parseDate = (dateStr) => {
-    const [day, month, year] = dateStr.split("/");
-    return new Date(`${year}-${month}-${day}`);
-  };
-
+  // ✅ Notification when bills fetched
   useEffect(() => {
-    if ((draftBillsData && draftBillsData.length > 0) || (billsData && billsData.length > 0)) {
-      const vehicleMap = new Map();
-
-      const pendingDrafts = draftBillsData.filter((b) => b.status !== "DONE");
-
-      pendingDrafts.forEach((b) => {
-        const vehicle = b.vehicleNo;
-        const [start, end] = b.billDate.split(" to ").map((d) => d.trim());
-
-        if (!vehicleMap.has(vehicle)) {
-          vehicleMap.set(vehicle, {
-            key: b.id,
-            vehicleNo: vehicle,
-            startDates: [start],
-            endDates: [end],
-            draftTrips: [b],
-            totalBill: null,
-          });
-        } else {
-          const v = vehicleMap.get(vehicle);
-          v.startDates.push(start);
-          v.endDates.push(end);
-          v.draftTrips.push(b);
-        }
-      });
-
-      billsData.forEach((b) => {
-        const vehicle = b.vehicleNo;
-        if (vehicleMap.has(vehicle)) {
-          const v = vehicleMap.get(vehicle);
-          v.startDates.push(b.billDate.split(" to ")[0].trim());
-          v.endDates.push(b.billDate.split(" to ")[1].trim());
-          v.totalBill = b;
-        }
-      });
-
-      const mergedVehicles = [];
-      vehicleMap.forEach((v) => {
-        const minStart = v.startDates.reduce((a, b) => (parseDate(a) < parseDate(b) ? a : b));
-        const maxEnd = v.endDates.reduce((a, b) => (parseDate(a) > parseDate(b) ? a : b));
-
-        mergedVehicles.push({
-          key: v.key,
-          vehicleNo: v.vehicleNo,
-          dateRange: `${minStart} to ${maxEnd}`,
-          draftTrips: v.draftTrips,
-          totalBill: v.totalBill,
-        });
-      });
-
-      setBillVehicles(mergedVehicles);
+    if (!loading && draftBillsData && draftBillsData.length > 0) {
+      notify.success("Bills Fetched");
+    } else {
+      notify.error("Unable to Fetch Bills");
     }
-  }, [draftBillsData, billsData]);
+  }, [loading, draftBillsData,notify]);
 
   const handleCalculateClick = (record) => {
     setSelectedVehicle(record);
 
-    const vehicleTrips = record.draftTrips.map((b, index) => ({
-      key: index + 1,
-      week: b.week,
-      tripType: b.tripType,
-      weeklyTrips: b.weekday_trip,
-      sundayTrips: b.sunday_trip,
-      weeklyTon: b.weekday_ton,
-      sundayTon: b.sunday_ton,
-      weekAmount: b.weekday_amount,
-      sundayAmount: b.sunday_amount,
-      totalTrips: b.total_trips,
-      totalTon: b.total_ton,
-      totalAmount: b.total_amount,
-      billDate: b.billDate,
-    }));
+    // Convert main bill start and end dates into Date objects
+    const [mainStart, mainEnd] = record.billDate.split(" to ").map((d) => {
+      const [day, month, year] = d.trim().split("/");
+      return new Date(`${year}-${month}-${day}`);
+    });
+
+    const vehicleTrips = draftBillsData
+      .filter((b) => {
+        if (b.vehicleNo !== record.vehicleNo) return false;
+
+        // Convert draft bill start and end dates into Date objects
+        const [draftStart, draftEnd] = b.billDate.split(" to ").map((d) => {
+          const [day, month, year] = d.trim().split("/");
+          return new Date(`${year}-${month}-${day}`);
+        });
+
+        // ✅ Keep weeks that fall within the main bill range
+        const isWithin =
+          draftStart >= mainStart && draftEnd <= mainEnd;
+
+        console.log(
+          `Main: ${record.billDate} | Draft: ${b.billDate} | Match: ${isWithin}`
+        );
+
+        return isWithin;
+      })
+      .map((b, index) => ({
+        key: index + 1,
+        week: b.week,
+        tripType: b.tripType,
+        weeklyTrips: b.weekday_trip,
+        sundayTrips: b.sunday_trip,
+        weeklyTon: b.weekday_ton,
+        sundayTon: b.sunday_ton,
+        weekAmount: b.weekday_amount,
+        sundayAmount: b.sunday_amount,
+        totalTrips: b.total_trips,
+        totalTon: b.total_ton,
+        totalAmount: b.total_amount,
+        billDate: b.billDate,
+      }));
+
+    console.log("✅ Filtered weekly trips:", vehicleTrips);
 
     setTrips(vehicleTrips);
-    const total = record.totalBill ? record.totalBill.total_amount : 0;
+    const total = record.total_amount || 0;
     setBalanceAmount(total);
     setTaxAmount(0);
     form.setFieldsValue({ diesel: 0, tax: 0, rto: 0 });
     setEnableTax(false);
     setEnableRTO(false);
     setModalVisible(true);
+    setTimeout(handleFormChange, 0);
   };
 
-  const updateBalance = () => {
-    if (!selectedVehicle || !selectedVehicle.totalBill) return;
 
-    const totalAmount = selectedVehicle.totalBill.total_amount || 0;
+  const updateBalance = () => {
+    if (!selectedVehicle) return;
+
+    const totalAmount = selectedVehicle.total_amount || 0;
     const diesel = form.getFieldValue("diesel") || 0;
     const taxPercent = enableTax ? Math.floor(form.getFieldValue("tax") || 0) : 0;
     const rto = enableRTO ? form.getFieldValue("rto") || 0 : 0;
@@ -142,12 +128,14 @@ const Calculator = () => {
   const handleModalOk = (values) => {
     if (!selectedVehicle) return;
 
-    const totalAmount = selectedVehicle.totalBill ? selectedVehicle.totalBill.total_amount : 0;
-    const taxAmt = enableTax ? ((totalAmount * (values.tax || 0)) / 100).toFixed(2) : 0;
+    const totalAmount = selectedVehicle.total_amount || 0;
+    const taxAmt = enableTax
+      ? ((totalAmount * (values.tax || 0)) / 100).toFixed(2)
+      : 0;
 
     const payload = {
       vehicleNo: selectedVehicle.vehicleNo,
-      billDate: selectedVehicle.dateRange,
+      billDate: selectedVehicle.billDate,
       diesel: parseFloat(values.diesel || 0).toFixed(2),
       taxEnabled: enableTax,
       taxAmount: parseFloat(taxAmt).toFixed(2),
@@ -157,14 +145,17 @@ const Calculator = () => {
 
     dispatch(calculateBill(payload));
 
-    message.success("Bill updated!");
+    notify.success("Bill Updated", "Bill has been calculated and saved successfully.");
     setModalVisible(false);
     form.resetFields();
     setEnableTax(false);
     setEnableRTO(false);
   };
 
-  const scanBills = () => dispatch(fetchBills());
+  const scanBills = () => {
+    dispatch(fetchBills());
+    notify.info("Fetching Bills", "Refreshing bill list...");
+  };
 
   const uploadProps = {
     beforeUpload: (file) => {
@@ -176,32 +167,42 @@ const Calculator = () => {
         body: formData,
       })
         .then((res) => res.text())
-        .then((data) => {
-          message.success("File uploaded successfully!");
-          // ✅ Auto-refresh bills table
+        .then(() => {
+          notify.success("File Uploaded", "File uploaded successfully!");
           dispatch(getDraftBills());
           dispatch(getBills());
         })
-        .catch((err) => message.error("Upload failed!"));
+        .catch(() => notify.error("Upload Failed", "Could not upload the file."));
 
-      return false; // prevent auto-upload
+      return false;
     },
     showUploadList: false,
   };
 
+  const handleFormChange = () => {
+    const diesel = form.getFieldValue("diesel") || 0;
+    const tax = form.getFieldValue("tax") || 0;
+    const rto = form.getFieldValue("rto") || 0;
+
+    // Conditions for enabling Save
+    const isDieselFilled = diesel > 0;
+    const isTaxValid = !enableTax || (enableTax && tax > 0);
+    const isRtoValid = !enableRTO || (enableRTO && rto > 0);
+
+    setIsSaveEnabled(isDieselFilled && isTaxValid && isRtoValid);
+  };
 
   const vehicleColumns = [
     { title: "Vehicle No", dataIndex: "vehicleNo", key: "vehicleNo" },
-    { title: "Bill Date", dataIndex: "dateRange", key: "dateRange" },
+    { title: "Bill Date", dataIndex: "billDate", key: "billDate" },
     {
       title: "Action",
       key: "action",
-      render: (_, record) =>
-        record.draftTrips && record.draftTrips.length > 0 ? (
-          <Button type="primary" onClick={() => handleCalculateClick(record)}>
-            Calculate
-          </Button>
-        ) : null,
+      render: (_, record) => (
+        <Button type="primary" onClick={() => handleCalculateClick(record)}>
+          Calculate
+        </Button>
+      ),
     },
   ];
 
@@ -220,14 +221,19 @@ const Calculator = () => {
       </Space>
 
       <Table
-        dataSource={billVehicles}
+        dataSource={billsData}
         columns={vehicleColumns}
         pagination={false}
         bordered
         scroll={{ x: "max-content" }}
       />
+
       <Modal
-        title={selectedVehicle ? `Vehicle: ${selectedVehicle.vehicleNo} | ${selectedVehicle.dateRange}` : "Calculate Bill"}
+        title={
+          selectedVehicle
+            ? `Vehicle: ${selectedVehicle.vehicleNo} | ${selectedVehicle.billDate}`
+            : "Calculate Bill"
+        }
         open={modalVisible}
         onCancel={() => setModalVisible(false)}
         footer={null}
@@ -237,6 +243,7 @@ const Calculator = () => {
           form={form}
           layout="vertical"
           onFinish={handleModalOk}
+          onValuesChange={handleFormChange}
           initialValues={{ diesel: 0, tax: 0, rto: 0 }}
         >
           <Table
@@ -258,8 +265,15 @@ const Calculator = () => {
 
           <Table
             dataSource={
-              selectedVehicle && selectedVehicle.totalBill
-                ? [{ key: selectedVehicle.totalBill.id, totalTrips: selectedVehicle.totalBill.total_trips, totalTon: selectedVehicle.totalBill.total_ton, totalAmount: selectedVehicle.totalBill.total_amount }]
+              selectedVehicle
+                ? [
+                  {
+                    key: selectedVehicle.id,
+                    totalTrips: selectedVehicle.total_trips,
+                    totalTon: selectedVehicle.total_ton,
+                    totalAmount: selectedVehicle.total_amount,
+                  },
+                ]
                 : []
             }
             columns={[
@@ -272,43 +286,68 @@ const Calculator = () => {
             style={{ marginBottom: 20 }}
           />
 
-          <Form.Item label="Diesel Amount" name="diesel">
+          <Form.Item
+            label="Diesel Amount"
+            name="diesel"
+            rules={[
+              { required: true, message: "Please enter Diesel Amount" },
+              { type: "number", min: 0, message: "Diesel cannot be negative" },
+            ]}
+          >
             <InputNumber
               style={{ width: "100%" }}
               min={0}
               step={0.01}
               precision={2}
               placeholder="Enter Diesel Amount"
-              onChange={updateBalance}
+              onChange={() => {
+                updateBalance();
+                handleFormChange();
+              }}
             />
           </Form.Item>
 
-          <Form.Item label="Tax">
+          <Form.Item>
             <Checkbox
               checked={enableTax}
               onChange={(e) => {
                 setEnableTax(e.target.checked);
                 if (!e.target.checked) form.setFieldValue("tax", 0);
                 updateBalance();
+                handleFormChange();
               }}
             >
-              Enable Tax
+            Tax
             </Checkbox>
+
             <Form.Item
               name="tax"
               noStyle
-              rules={[{ type: "number", min: 0, max: 100 }]}
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!enableTax) return Promise.resolve();
+                    if (value === undefined || value <= 0)
+                      return Promise.reject(new Error("Please enter a valid Tax %"));
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
             >
               <InputNumber
                 style={{ width: "100%", marginTop: 5 }}
                 min={0}
                 max={100}
-                step={1} // integer only
+                step={1}
                 placeholder="Tax (%)"
                 disabled={!enableTax}
-                onChange={updateBalance}
+                onChange={() => {
+                  updateBalance();
+                  handleFormChange();
+                }}
               />
             </Form.Item>
+
             <InputNumber
               style={{ width: "100%", marginTop: 5 }}
               value={enableTax ? taxAmount : 0}
@@ -318,18 +357,34 @@ const Calculator = () => {
             />
           </Form.Item>
 
-          <Form.Item label="RTO Amount">
+
+          <Form.Item>
             <Checkbox
               checked={enableRTO}
               onChange={(e) => {
                 setEnableRTO(e.target.checked);
                 if (!e.target.checked) form.setFieldValue("rto", 0);
                 updateBalance();
+                handleFormChange();
               }}
             >
-              Enable RTO
+            RTO
             </Checkbox>
-            <Form.Item name="rto" noStyle>
+
+            <Form.Item
+              name="rto"
+              noStyle
+              rules={[
+                ({ getFieldValue }) => ({
+                  validator(_, value) {
+                    if (!enableRTO) return Promise.resolve();
+                    if (value === undefined || value <= 0)
+                      return Promise.reject(new Error("Please enter valid RTO Amount"));
+                    return Promise.resolve();
+                  },
+                }),
+              ]}
+            >
               <InputNumber
                 style={{ width: "100%", marginTop: 5 }}
                 min={0}
@@ -337,18 +392,29 @@ const Calculator = () => {
                 precision={2}
                 placeholder="Enter RTO Amount"
                 disabled={!enableRTO}
-                onChange={updateBalance}
+                onChange={() => {
+                  updateBalance();
+                  handleFormChange();
+                }}
               />
             </Form.Item>
           </Form.Item>
 
+
           <Form.Item label="Balance Amount">
-            <InputNumber style={{ width: "100%" }} value={balanceAmount} precision={2} disabled />
+            <InputNumber
+              style={{ width: "100%" }}
+              value={balanceAmount}
+              precision={2}
+              disabled
+            />
           </Form.Item>
 
           <Form.Item>
             <Space>
-              <Button type="primary" htmlType="submit">Save</Button>
+              <Button type="primary" htmlType="submit" disabled={!isSaveEnabled}>
+                Save
+              </Button>
               <Button onClick={() => setModalVisible(false)}>Cancel</Button>
             </Space>
           </Form.Item>

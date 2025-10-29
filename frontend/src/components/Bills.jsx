@@ -11,6 +11,8 @@ import {
 } from "antd";
 import { getBills } from "../appRedux/actions/Bills";
 import { useDispatch, useSelector } from "react-redux";
+import jsPDF from "jspdf";
+import autoTable from "jspdf-autotable";
 
 const { Option } = Select;
 const { RangePicker } = DatePicker;
@@ -25,12 +27,10 @@ const Bills = () => {
 
   const billsData = useSelector((state) => state.bills.totalBills || []);
 
-  // Fetch bills on mount
   useEffect(() => {
     dispatch(getBills());
   }, [dispatch]);
 
-  // Update filteredBills whenever billsData changes
   useEffect(() => {
     if (Array.isArray(billsData)) {
       const doneBills = billsData.filter((b) => b.status === "DONE");
@@ -38,14 +38,12 @@ const Bills = () => {
     }
   }, [billsData]);
 
-  // Open modal to mark bill as paid
   const handleMarkPaid = (record) => {
     setSelectedBill(record);
     form.resetFields();
     setModalVisible(true);
   };
 
-  // Save payment info (Frontend only for now)
   const handleModalOk = () => {
     form.validateFields().then((values) => {
       const { paymentDate, modeOfPay } = values;
@@ -54,8 +52,9 @@ const Bills = () => {
         bill.id === selectedBill.id
           ? {
             ...bill,
-            paymentDate: paymentDate.format("YYYY-MM-DD"),
+            paymentDate: paymentDate.format("DD-MM-YYYY"),
             mode_of_pay: modeOfPay,
+            status: "PAID",
           }
           : bill
       );
@@ -66,10 +65,123 @@ const Bills = () => {
     });
   };
 
-  // Filter bills
+  const handleDownload = (record) => {
+    const doc = new jsPDF("p", "pt", "a4");
+
+    // Blue Header Bar
+    doc.setFillColor(83, 131, 232);
+    doc.rect(40, 30, 515, 30, "F");
+    doc.setTextColor(255, 255, 255);
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(14);
+    doc.text("SELVANATH'AN TRANSPORT", 190, 50);
+
+    // Bill Info Section
+    doc.setTextColor(0, 0, 0);
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+    doc.text(`BILL DATE:`, 60, 80);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${record.billDate}`, 130, 80);
+
+    doc.setFont("helvetica", "bold");
+    doc.text(`VEHICLE NO:`, 330, 80);
+    doc.setFont("helvetica", "normal");
+    doc.text(`${record.vehicleNo}`, 410, 80);
+
+    // Section Headers
+    doc.setFont("helvetica", "bold");
+    doc.text("WEEKDAY (KVK & PNR)", 140, 110);
+    doc.text("SUNDAY (KVK & PNR)", 390, 110);
+
+    // Build Rows
+    const rows = [
+      [
+        record.total_trips?.toFixed(0) || "-",
+        record.total_weekday_ton?.toFixed(2) || "-",
+        (record.total_weekday_amount / (record.total_weekday_ton || 1)).toFixed(2),
+        record.total_weekday_amount?.toFixed(2) || "-",
+        "-",
+        record.total_sunday_ton?.toFixed(2) || "-",
+        (record.total_sunday_amount / (record.total_sunday_ton || 1)).toFixed(2),
+        record.total_sunday_amount?.toFixed(2) || "-",
+      ],
+    ];
+
+    // Main Table
+    autoTable(doc, {
+      startY: 120,
+      head: [["TRIP", "TON", "PER TON", "TOTAL", "TRIP", "TON", "PER TON", "TOTAL"]],
+      body: rows,
+      theme: "grid",
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5,
+        halign: "center",
+        fontSize: 10,
+      },
+      headStyles: { fillColor: [83, 131, 232], textColor: 255 },
+    });
+
+    const finalY = doc.lastAutoTable.finalY + 15;
+
+    // Yellow Total Bar
+    doc.setFont("helvetica", "bold");
+    doc.setFillColor(255, 255, 0);
+    doc.rect(40, finalY, 515, 18, "F");
+    doc.setTextColor(0, 0, 0);
+    doc.text(`TOTAL TRIP: ${record.total_trips}`, 60, finalY + 13);
+    doc.text(`TOTAL TON: ${record.total_ton?.toFixed(2)}`, 200, finalY + 13);
+    doc.text(`TOTAL: ${record.total_amount?.toFixed(2)}`, 400, finalY + 13);
+
+    // Expenses Table
+    const expenses = [
+      ["TOTAL AMOUNT", record.total_amount?.toFixed(2) || "-"],
+      ["DIESEL", record.diesel_amount?.toFixed(2) || "-"],
+      ["TAX (1%)", record.tax?.toFixed(2) || "-"],
+      ["RTO", record.rto?.toFixed(2) || "-"],
+      ["TOTAL EXPENSE", ((record.diesel_amount || 0) + (record.tax || 0) + (record.rto || 0)).toFixed(2)],
+      ["BALANCE", record.balance_amount?.toFixed(2) || "-"],
+    ];
+
+    autoTable(doc, {
+      startY: finalY + 40,
+      body: expenses,
+      theme: "grid",
+      styles: {
+        lineColor: [0, 0, 0],
+        lineWidth: 0.5,
+        halign: "left",
+        fontSize: 10,
+      },
+      didParseCell: (data) => {
+        const row = data.row.index;
+        if (row === 0 || row === 4) data.cell.styles.fillColor = [255, 255, 0];
+        if (row === 5) {
+          data.cell.styles.fillColor = [255, 255, 0];
+          data.cell.styles.textColor = [0, 0, 0];
+          data.cell.styles.fontStyle = "bold";
+        }
+      },
+    });
+
+    // Payment Info
+    if (record.mode_of_pay && record.mode_of_pay !== "UNPAID") {
+      const y = doc.lastAutoTable.finalY + 20;
+      doc.setFont("helvetica", "bold");
+      doc.text(`Payment Date: ${record.paymentDate || "-"}`, 60, y);
+      doc.text(`Mode of Pay: ${record.mode_of_pay}`, 300, y);
+    }
+
+    // ✅ Open PDF in new tab
+    window.open(doc.output("bloburl"), "_blank");
+  };
+
+
+  // Filter
   const handleFilter = (values) => {
     const { transportName, vehicleNo, dateRange } = values;
-    let filtered = billsData.filter((b) => b.status === "DONE"); // Only DONE
+    let filtered = billsData.filter((b) => b.status === "DONE");
 
     if (transportName)
       filtered = filtered.filter((b) => b.transportName === transportName);
@@ -90,13 +202,12 @@ const Bills = () => {
     setFilteredBills(filtered);
   };
 
-
   const handleResetFilter = () => {
     filterForm.resetFields();
     setFilteredBills(billsData);
   };
 
-  // Table columns (matching your API fields)
+  // Columns
   const columns = [
     {
       title: "Bill Date Range",
@@ -128,23 +239,12 @@ const Bills = () => {
       render: (amount) => amount?.toFixed(2),
     },
     {
-      title: "Mode of Pay",
-      dataIndex: "mode_of_pay",
-      key: "mode_of_pay",
-      render: (text) => text || "-",
-    },
-    {
-      title: "Payment Date",
-      dataIndex: "paymentDate",
-      key: "paymentDate",
-      render: (text) => text || "-",
-    },
-    {
-      title: "Action",
-      key: "action",
-      render: (_, record) => (
-        <Space>
-          {!record.mode_of_pay ? (
+      title: "Payment",
+      key: "payment",
+      render: (_, record) => {
+        const isUnpaid = record.status === "UNPAID" || !record.paymentDate;
+        if (isUnpaid) {
+          return (
             <Button
               type="primary"
               size="small"
@@ -152,17 +252,29 @@ const Bills = () => {
             >
               Mark Paid
             </Button>
-          ) : (
-            <Button
-              type="default"
-              size="small"
-              onClick={() =>
-                message.info(`Downloading bill for ${record.vehicleNo}`)
-              }
-            >
-              Download
-            </Button>
-          )}
+          );
+        }
+        return record.paymentDate;
+      },
+    },
+    {
+      title: "Mode of Pay",
+      dataIndex: "mode_of_pay",
+      key: "mode_of_pay",
+      render: (text) => text || "-",
+    },
+    {
+      title: "Action",
+      key: "action",
+      render: (_, record) => (
+        <Space>
+          <Button
+            type="default"
+            size="small"
+            onClick={() => handleDownload(record)}
+          >
+            Download
+          </Button>
         </Space>
       ),
     },
@@ -177,7 +289,6 @@ const Bills = () => {
   const vehicleOptions = Array.from(
     new Set(doneBills.map((b) => b.vehicleNo).filter(Boolean))
   );
-
 
   return (
     <div style={{ padding: 20, minWidth: 0 }}>
@@ -249,7 +360,7 @@ const Bills = () => {
             name="paymentDate"
             rules={[{ required: true, message: "Please select payment date" }]}
           >
-            <DatePicker style={{ width: "100%" }} />
+            <DatePicker style={{ width: "100%" }} format="DD-MM-YYYY" />
           </Form.Item>
 
           <Form.Item
