@@ -1,6 +1,5 @@
 package com.project.kalz.Model;
 
-import com.project.kalz.Model.Enum.PaymentMode;
 import com.project.kalz.Model.Enum.Status;
 import com.project.kalz.Model.Enum.TripType;
 import com.project.kalz.Model.Enum.Week;

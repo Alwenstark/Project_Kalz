@@ -1,6 +1,7 @@
 package com.project.kalz.Model;
 
 import com.project.kalz.Model.Enum.PaymentMode;
+import com.project.kalz.Model.Enum.PaymentStatus;
 import com.project.kalz.Model.Enum.Status;
 import com.project.kalz.Model.Enum.TripType;
 import jakarta.persistence.*;
@@ -72,6 +73,9 @@ public class Bills {
 
     @Column(name = "total_trips", nullable = false)
     private double total_trips = 0;
+
+    @Enumerated(EnumType.STRING)
+    private PaymentStatus payment_status;
 
     @Enumerated(EnumType.STRING)
     private PaymentMode mode_of_pay;

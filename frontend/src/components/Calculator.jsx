@@ -49,7 +49,7 @@ const Calculator = () => {
     } else {
       notify.error("Unable to Fetch Bills");
     }
-  }, [loading, draftBillsData,notify]);
+  }, [loading, draftBillsData, notify]);
 
   const handleCalculateClick = (record) => {
     setSelectedVehicle(record);
@@ -196,6 +196,41 @@ const Calculator = () => {
     { title: "Vehicle No", dataIndex: "vehicleNo", key: "vehicleNo" },
     { title: "Bill Date", dataIndex: "billDate", key: "billDate" },
     {
+      title: "Weeks",
+      key: "weeks",
+      render: (_, record) => {
+        if (!draftBillsData || draftBillsData.length === 0) return "-";
+
+        // Convert main bill date range into Date objects
+        const [mainStart, mainEnd] = record.billDate.split(" to ").map((d) => {
+          const [day, month, year] = d.trim().split("/");
+          return new Date(`${year}-${month}-${day}`);
+        });
+
+        // Filter matching draft bills
+        const relatedWeeks = draftBillsData
+          .filter((b) => {
+            if (b.vehicleNo !== record.vehicleNo) return false;
+
+            // Convert each draft bill date range into Date objects
+            const [draftStart, draftEnd] = b.billDate.split(" to ").map((d) => {
+              const [day, month, year] = d.trim().split("/");
+              return new Date(`${year}-${month}-${day}`);
+            });
+
+            // Include only those draft bills that fall within the main bill range
+            return draftStart >= mainStart && draftEnd <= mainEnd;
+          })
+          // Take only unique week values (avoid duplicates)
+          .map((b) => b.week)
+          .filter((v, i, self) => v && self.indexOf(v) === i)
+          .join(", ");
+
+        return relatedWeeks || "-";
+      },
+    },
+
+    {
       title: "Action",
       key: "action",
       render: (_, record) => (
@@ -317,7 +352,7 @@ const Calculator = () => {
                 handleFormChange();
               }}
             >
-            Tax
+              Tax
             </Checkbox>
 
             <Form.Item
@@ -368,7 +403,7 @@ const Calculator = () => {
                 handleFormChange();
               }}
             >
-            RTO
+              RTO
             </Checkbox>
 
             <Form.Item

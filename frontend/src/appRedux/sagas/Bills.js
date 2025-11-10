@@ -1,5 +1,5 @@
 import { call, put, takeEvery } from 'redux-saga/effects';
-import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR ,GET_DRAFTBILLS,GET_DRAFTBILLS_SUCCESS,GET_DRAFTBILLS_ERROR,GET_BILLS,GET_BILLS_SUCCESS,GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR} from '../../constants/actionTypes';
+import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR ,GET_DRAFTBILLS,GET_DRAFTBILLS_SUCCESS,GET_DRAFTBILLS_ERROR,GET_BILLS,GET_BILLS_SUCCESS,GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR, UPDATE_PAYMENT, UPDATE_PAYMENT_SUCCESS, UPDATE_PAYMENT_ERROR} from '../../constants/actionTypes';
 import { BILLS_SERVICE } from '../../services/Bills';
 
 function* fetchBillsAsync() {
@@ -53,4 +53,17 @@ function* calculateBillAsync(action) {
 
 export function* calculateBill() {
     yield takeEvery(CALCULATE, calculateBillAsync);
+}
+
+function* updatePaymentAsync(action) {
+    try {
+        const data = yield call(BILLS_SERVICE.UPDATE_PAYMENT, action.payload);
+        yield put({ type:UPDATE_PAYMENT_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({ type: UPDATE_PAYMENT_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* updatePayment() {
+    yield takeEvery(UPDATE_PAYMENT, updatePaymentAsync);
 }

@@ -48,22 +48,24 @@ const Bills = () => {
     form.validateFields().then((values) => {
       const { paymentDate, modeOfPay } = values;
 
-      const updatedBills = filteredBills.map((bill) =>
-        bill.id === selectedBill.id
-          ? {
-            ...bill,
-            paymentDate: paymentDate.format("DD-MM-YYYY"),
-            mode_of_pay: modeOfPay,
-            status: "PAID",
-          }
-          : bill
-      );
+      const payload = {
+        vehicleNo: selectedBill.vehicleNo,
+        billDate: selectedBill.billDate,
+        paymentDate: paymentDate.format("DD/MM/YYYY"), // string
+        modeOfPay: modeOfPay.toUpperCase(), // enum safe
+      };
 
-      setFilteredBills(updatedBills);
-      message.success(`Bill marked as paid!`);
-      setModalVisible(false);
+      dispatch({ type: "UPDATE_PAYMENT", payload });
+      message.loading("Updating payment...");
+
+      // Wait a short delay and close modal
+      setTimeout(() => {
+        setModalVisible(false);
+        message.success("Payment updated successfully!");
+      }, 1000);
     });
   };
+
 
   const handleDownload = (record) => {
     const doc = new jsPDF("p", "pt", "a4");
@@ -164,16 +166,6 @@ const Bills = () => {
         }
       },
     });
-
-    // Payment Info
-    if (record.mode_of_pay && record.mode_of_pay !== "UNPAID") {
-      const y = doc.lastAutoTable.finalY + 20;
-      doc.setFont("helvetica", "bold");
-      doc.text(`Payment Date: ${record.paymentDate || "-"}`, 60, y);
-      doc.text(`Mode of Pay: ${record.mode_of_pay}`, 300, y);
-    }
-
-    // ✅ Open PDF in new tab
     window.open(doc.output("bloburl"), "_blank");
   };
 
@@ -259,9 +251,14 @@ const Bills = () => {
     },
     {
       title: "Mode of Pay",
-      dataIndex: "mode_of_pay",
-      key: "mode_of_pay",
-      render: (text) => text || "-",
+      dataIndex: "payment_status",
+      key: "payment_status",
+      render: (text, record) => {
+        if (record.payment_status === "UNPAID" || !record.paymentDate) {
+          return "UNPAID";
+        }
+        return record.mode_of_pay || record.payment_status || "-";
+      },
     },
     {
       title: "Action",
@@ -369,11 +366,12 @@ const Bills = () => {
             rules={[{ required: true, message: "Please select mode of pay" }]}
           >
             <Select placeholder="Select mode of pay">
-              <Option value="Cash">CASH</Option>
-              <Option value="G-Pay">UPI</Option>
-              <Option value="Net-Bank">NET BANK</Option>
+              <Option value="CASH">CASH</Option>
+              <Option value="UPI">UPI</Option>
+              <Option value="NETBANK">NET BANK</Option>
             </Select>
           </Form.Item>
+
         </Form>
       </Modal>
     </div>

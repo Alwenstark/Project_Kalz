@@ -3,11 +3,14 @@ package com.project.kalz.Service;
 import com.project.kalz.Model.Bills;
 import com.project.kalz.Model.Calculation;
 import com.project.kalz.Model.Enum.PaymentMode;
+import com.project.kalz.Model.Enum.PaymentStatus;
 import com.project.kalz.Model.Enum.Status;
 import com.project.kalz.Model.Enum.TripType;
+import com.project.kalz.Model.TruckList;
 import com.project.kalz.Model.WeekBills;
 import com.project.kalz.Repository.BillsRepository;
 import com.project.kalz.Repository.CalculationRepository;
+import com.project.kalz.Repository.TruckListRepository;
 import com.project.kalz.Repository.WeekBillsRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -28,6 +31,10 @@ public class BillsService {
 
     @Autowired
     private WeekBillsRepository weekBillsRepository;
+
+    @Autowired
+    private TruckListRepository truckListRepository;
+
 
     public void generateFinalBills() {
         List<Calculation> allCalculations = calculationRepository.findAll();
@@ -73,7 +80,10 @@ public class BillsService {
 
         String firstDate = null;
         String lastDate = null;
-        String transportName = group.get(0).getTransportName();
+        String transportName = getValidTransportName(
+                group.get(0).getVehicleNo(),
+                group.get(0).getTransportName()
+        );
         var tripType = group.get(0).getTripType();
 
         boolean hasRound = false;
@@ -177,7 +187,7 @@ public class BillsService {
 
         bill.setBalance_amount(balance);
         bill.setStatus(Status.DONE);
-        bill.setMode_of_pay(PaymentMode.UNPAID);
+        bill.setPayment_status(PaymentStatus.UNPAID);
         billsRepository.save(bill);
 
         // ✅ Update only matching week calculations
@@ -265,6 +275,53 @@ public class BillsService {
 
         System.out.println("✅ Moved " + weekBillsList.size() + " week bills for vehicle " + vehicleNo);
     }
+
+    public Bills updatePayment(String vehicleNo, String billDate, String paymentDate, String mode_Of_Pay) {
+        List<Bills> bills = billsRepository.findAllByVehicleNoAndBillDate(vehicleNo, billDate);
+
+        if (bills.isEmpty()) {
+            throw new RuntimeException("❌ No bills found for vehicle: " + vehicleNo + " and bill date: " + billDate);
+        }
+        Bills bill = bills.get(0);
+
+        PaymentMode modeOfPay;
+        try {
+            modeOfPay = PaymentMode.valueOf(mode_Of_Pay.trim());
+        } catch (IllegalArgumentException e) {
+            throw new RuntimeException("❌ Invalid payment mode: " + mode_Of_Pay +
+                    ". Allowed: " + Arrays.toString(PaymentMode.values()));
+        }
+
+        bill.setMode_of_pay(modeOfPay);
+
+        bill.setPaymentDate(paymentDate != null && !paymentDate.isEmpty() ? paymentDate : "Not Provided");
+
+        if (bill.getPayment_status() == PaymentStatus.UNPAID) {
+            bill.setPayment_status(PaymentStatus.PAID);
+        }
+
+        billsRepository.save(bill);
+
+        System.out.println("✅ Payment updated for vehicle: " + vehicleNo +
+                ", Mode: " + modeOfPay +
+                ", Payment Date: " + bill.getPaymentDate());
+
+        return bill;
+    }
+
+    private String getValidTransportName(String vehicleNo, String currentTransportName) {
+        if (currentTransportName != null &&
+                !currentTransportName.trim().isEmpty() &&
+                !"UNKNOWN".equalsIgnoreCase(currentTransportName.trim())) {
+            return currentTransportName.trim();
+        }
+
+        return truckListRepository.findByVehicleNo(vehicleNo)
+                .map(TruckList::getTransportName)
+                .orElse(currentTransportName);
+    }
+
+
 
     public List<Bills> getAllBills() {
         return billsRepository.findAll();

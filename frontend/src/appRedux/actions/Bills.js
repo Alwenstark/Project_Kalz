@@ -1,4 +1,20 @@
-import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR ,GET_DRAFTBILLS,GET_DRAFTBILLS_SUCCESS,GET_DRAFTBILLS_ERROR ,GET_BILLS,GET_BILLS_SUCCESS,GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR} from '../../constants/actionTypes';
+import {
+  FETCH_BILLS,
+  FETCH_BILLS_SUCCESS,
+  FETCH_BILLS_ERROR,
+  GET_DRAFTBILLS,
+  GET_DRAFTBILLS_SUCCESS,
+  GET_DRAFTBILLS_ERROR,
+  GET_BILLS,
+  GET_BILLS_SUCCESS,
+  GET_BILLS_ERROR,
+  CALCULATE,
+  CALCULATE_SUCCESS,
+  CALCULATE_ERROR,
+  UPDATE_PAYMENT,
+  UPDATE_PAYMENT_SUCCESS,
+  UPDATE_PAYMENT_ERROR,
+} from '../../constants/actionTypes';
 
 export const fetchBills = () => ({
     type: FETCH_BILLS,
@@ -55,4 +71,19 @@ export const calculateBillSuccess = (bill) => ({
 export const calculateBillError = (error) => ({
     type: CALCULATE_ERROR,
     payload: error,
+});
+
+export const updatePayment = (payload) => ({
+  type: UPDATE_PAYMENT,
+  payload,
+});
+
+export const updatePaymentSuccess = (bill) => ({
+  type: UPDATE_PAYMENT_SUCCESS,
+  payload: bill,
+});
+
+export const updatePaymentError = (error) => ({
+  type: UPDATE_PAYMENT_ERROR,
+  payload: error,
 });
