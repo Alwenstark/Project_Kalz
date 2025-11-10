@@ -1,6 +1,7 @@
 package com.project.kalz.Controller;
 
 import com.project.kalz.Model.Bills;
+import com.project.kalz.Model.Enum.PaymentMode;
 import com.project.kalz.Service.BillsService;
 import com.project.kalz.Service.ReadFileService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +41,17 @@ public class BillsController {
                 vehicleNo, billDate, diesel, taxEnabled, taxAmount, rtoEnabled, rtoAmount
         );
     }
+
+    @PutMapping("/updatePayment")
+    public Bills updatePayment(
+            @RequestParam String vehicleNo,
+            @RequestParam String billDate,
+            @RequestParam String paymentDate,
+            @RequestParam String modeOfPay
+    ) {
+        return billsService.updatePayment(vehicleNo, billDate, paymentDate, modeOfPay);
+    }
+
 
     @PostMapping("/uploads")
     public String uploadFile(@RequestParam("file") MultipartFile file) {
