@@ -15,7 +15,8 @@ export const APICONFIG = Object.freeze({
     FETCH_BILLS:"/fetch",
     GET_DRAFTBILLS:"/get/draft-bills",
     GET_BILLS:"/get/bills",
-    CALCULATE:"/calculate"
+    CALCULATE:"/calculate",
+    UPDATE_PAYMENT:"/updatePayment"
   }
 
 

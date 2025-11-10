@@ -1,6 +1,6 @@
 package com.project.kalz.Model.Enum;
 
-public enum PaymentMode {
+public enum PaymentStatus {
     PAID,UNPAID,CASH,UPI,NETBANK;
 
 }
