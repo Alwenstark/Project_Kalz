@@ -9,7 +9,7 @@ import {
   DatePicker,
   Select,
 } from "antd";
-import { getBills } from "../appRedux/actions/Bills";
+import { getDoneBills } from "../appRedux/actions/Bills";
 import { useDispatch, useSelector } from "react-redux";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
@@ -25,17 +25,14 @@ const Bills = () => {
   const [form] = Form.useForm();
   const [filterForm] = Form.useForm();
 
-  const billsData = useSelector((state) => state.bills.totalBills || []);
+  const billsData = useSelector((state) => state.bills.donebills || []);
 
   useEffect(() => {
-    dispatch(getBills());
+    dispatch(getDoneBills());
   }, [dispatch]);
 
   useEffect(() => {
-    if (Array.isArray(billsData)) {
-      const doneBills = billsData.filter((b) => b.status === "DONE");
-      setFilteredBills(doneBills);
-    }
+    setFilteredBills(billsData);
   }, [billsData]);
 
   const handleMarkPaid = (record) => {
@@ -51,14 +48,13 @@ const Bills = () => {
       const payload = {
         vehicleNo: selectedBill.vehicleNo,
         billDate: selectedBill.billDate,
-        paymentDate: paymentDate.format("DD/MM/YYYY"), // string
-        modeOfPay: modeOfPay.toUpperCase(), // enum safe
+        paymentDate: paymentDate.format("DD/MM/YYYY"),
+        modeOfPay: modeOfPay.toUpperCase(),
       };
 
       dispatch({ type: "UPDATE_PAYMENT", payload });
       message.loading("Updating payment...");
 
-      // Wait a short delay and close modal
       setTimeout(() => {
         setModalVisible(false);
         message.success("Payment updated successfully!");
@@ -66,11 +62,9 @@ const Bills = () => {
     });
   };
 
-
   const handleDownload = (record) => {
     const doc = new jsPDF("p", "pt", "a4");
 
-    // Blue Header Bar
     doc.setFillColor(83, 131, 232);
     doc.rect(40, 30, 515, 30, "F");
     doc.setTextColor(255, 255, 255);
@@ -78,7 +72,6 @@ const Bills = () => {
     doc.setFontSize(14);
     doc.text("SELVANATH'AN TRANSPORT", 190, 50);
 
-    // Bill Info Section
     doc.setTextColor(0, 0, 0);
     doc.setFontSize(10);
     doc.setFont("helvetica", "bold");
@@ -91,12 +84,10 @@ const Bills = () => {
     doc.setFont("helvetica", "normal");
     doc.text(`${record.vehicleNo}`, 410, 80);
 
-    // Section Headers
     doc.setFont("helvetica", "bold");
     doc.text("WEEKDAY (KVK & PNR)", 140, 110);
     doc.text("SUNDAY (KVK & PNR)", 390, 110);
 
-    // Build Rows
     const rows = [
       [
         record.total_trips?.toFixed(0) || "-",
@@ -110,7 +101,6 @@ const Bills = () => {
       ],
     ];
 
-    // Main Table
     autoTable(doc, {
       startY: 120,
       head: [["TRIP", "TON", "PER TON", "TOTAL", "TRIP", "TON", "PER TON", "TOTAL"]],
@@ -127,7 +117,6 @@ const Bills = () => {
 
     const finalY = doc.lastAutoTable.finalY + 15;
 
-    // Yellow Total Bar
     doc.setFont("helvetica", "bold");
     doc.setFillColor(255, 255, 0);
     doc.rect(40, finalY, 515, 18, "F");
@@ -136,7 +125,6 @@ const Bills = () => {
     doc.text(`TOTAL TON: ${record.total_ton?.toFixed(2)}`, 200, finalY + 13);
     doc.text(`TOTAL: ${record.total_amount?.toFixed(2)}`, 400, finalY + 13);
 
-    // Expenses Table
     const expenses = [
       ["TOTAL AMOUNT", record.total_amount?.toFixed(2) || "-"],
       ["DIESEL", record.diesel_amount?.toFixed(2) || "-"],
@@ -169,8 +157,6 @@ const Bills = () => {
     window.open(doc.output("bloburl"), "_blank");
   };
 
-
-  // Filter
   const handleFilter = (values) => {
     const { transportName, vehicleNo, dateRange } = values;
     let filtered = billsData.filter((b) => b.status === "DONE");
@@ -199,7 +185,6 @@ const Bills = () => {
     setFilteredBills(billsData);
   };
 
-  // Columns
   const columns = [
     {
       title: "Bill Date Range",
@@ -336,7 +321,6 @@ const Bills = () => {
         </Form.Item>
       </Form>
 
-      {/* Bills Table */}
       <Table
         dataSource={filteredBills.map((b) => ({ ...b, key: b.id }))}
         columns={columns}
@@ -344,7 +328,7 @@ const Bills = () => {
         scroll={{ x: "max-content" }}
       />
 
-      {/* Modal for Mark Paid */}
+      {/* Modal */}
       <Modal
         title={`Mark Bill Paid - ${selectedBill?.vehicleNo || ""}`}
         open={modalVisible}
@@ -371,7 +355,6 @@ const Bills = () => {
               <Option value="NETBANK">NET BANK</Option>
             </Select>
           </Form.Item>
-
         </Form>
       </Modal>
     </div>

@@ -1,7 +1,7 @@
 import { all, fork } from 'redux-saga/effects';
 import { getTrucks, addTrucks, getTransports, addTransport } from './AddTruck';
 import { addRates, getRates } from './Rates';
-import { fetchBills , getBills, getDraftBills,calculateBill, updatePayment} from './Bills'
+import { fetchBills , getDoneBills, getDraftBills,calculateBill, updatePayment, getUndoneBills, getUnpaidBillsCount} from './Bills'
 
 export default function* rootSaga() {
     yield all([
@@ -13,8 +13,10 @@ export default function* rootSaga() {
         fork(addRates),
         fork(fetchBills),
         fork(getDraftBills),
-        fork(getBills),
+        fork(getDoneBills),
+        fork(getUndoneBills),
         fork(calculateBill),
         fork(updatePayment),
+        fork(getUnpaidBillsCount),
     ]);
 }

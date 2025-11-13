@@ -14,7 +14,7 @@ import { useDispatch, useSelector } from "react-redux";
 import {
   fetchBills,
   getDraftBills,
-  getBills,
+  getUndoneBills,
   calculateBill,
 } from "../appRedux/actions/Bills";
 import { useNotifier } from "./NotificationProvider";
@@ -24,7 +24,7 @@ const Calculator = () => {
   const notify = useNotifier();
 
   const draftBillsData = useSelector((state) => state.bills.draftbills);
-  const billsData = useSelector((state) => state.bills.totalBills);
+  const billsData = useSelector((state) => state.bills.undonebills);
   const loading = useSelector((state) => state.bills.loading);
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -39,7 +39,7 @@ const Calculator = () => {
 
   useEffect(() => {
     dispatch(getDraftBills());
-    dispatch(getBills());
+    dispatch(getUndoneBills());
   }, [dispatch]);
 
   // ✅ Notification when bills fetched
@@ -125,7 +125,7 @@ const Calculator = () => {
     setBalanceAmount(parseFloat(balance));
   };
 
-  const handleModalOk = (values) => {
+  const handleModalOk = async (values) => {
     if (!selectedVehicle) return;
 
     const totalAmount = selectedVehicle.total_amount || 0;
@@ -143,14 +143,24 @@ const Calculator = () => {
       rtoAmount: parseFloat(enableRTO ? values.rto || 0 : 0).toFixed(2),
     };
 
-    dispatch(calculateBill(payload));
+    try {
+      await dispatch(calculateBill(payload));
 
-    notify.success("Bill Updated", "Bill has been calculated and saved successfully.");
-    setModalVisible(false);
-    form.resetFields();
-    setEnableTax(false);
-    setEnableRTO(false);
+      notify.success("Bill Updated", "Bill has been calculated and saved successfully.");
+
+      // ✅ Refresh data after save (instead of full reload)
+      await dispatch(getDraftBills());
+      await dispatch(getUndoneBills());
+
+      setModalVisible(false);
+      form.resetFields();
+      setEnableTax(false);
+      setEnableRTO(false);
+    } catch (error) {
+      notify.error("Save Failed", "Could not save the bill.");
+    }
   };
+
 
   const scanBills = () => {
     dispatch(fetchBills());
@@ -170,7 +180,7 @@ const Calculator = () => {
         .then(() => {
           notify.success("File Uploaded", "File uploaded successfully!");
           dispatch(getDraftBills());
-          dispatch(getBills());
+          dispatch(getUndoneBills());
         })
         .catch(() => notify.error("Upload Failed", "Could not upload the file."));
 

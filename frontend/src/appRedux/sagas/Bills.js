@@ -1,5 +1,26 @@
 import { call, put, takeEvery } from 'redux-saga/effects';
-import { FETCH_BILLS, FETCH_BILLS_SUCCESS, FETCH_BILLS_ERROR ,GET_DRAFTBILLS,GET_DRAFTBILLS_SUCCESS,GET_DRAFTBILLS_ERROR,GET_BILLS,GET_BILLS_SUCCESS,GET_BILLS_ERROR,CALCULATE,CALCULATE_SUCCESS,CALCULATE_ERROR, UPDATE_PAYMENT, UPDATE_PAYMENT_SUCCESS, UPDATE_PAYMENT_ERROR} from '../../constants/actionTypes';
+import {
+    FETCH_BILLS,
+    FETCH_BILLS_SUCCESS,
+    FETCH_BILLS_ERROR,
+    GET_DRAFTBILLS,
+    GET_DRAFTBILLS_SUCCESS,
+    GET_DRAFTBILLS_ERROR,
+    GET_DONE_BILLS,
+    GET_DONE_BILLS_SUCCESS,
+    GET_DONE_BILLS_ERROR,
+    GET_UNDONE_BILLS,
+    GET_UNDONE_BILLS_SUCCESS,
+    GET_UNDONE_BILLS_ERROR,
+    CALCULATE,
+    CALCULATE_SUCCESS,
+    CALCULATE_ERROR,
+    UPDATE_PAYMENT,
+    UPDATE_PAYMENT_SUCCESS,
+    UPDATE_PAYMENT_ERROR,
+    GET_UNPAIDBILLS_COUNT,
+    GET_UNPAIDBILLS_COUNT_SUCCESS,
+    GET_UNPAIDBILLS_COUNT_ERROR, } from '../../constants/actionTypes';
 import { BILLS_SERVICE } from '../../services/Bills';
 
 function* fetchBillsAsync() {
@@ -29,23 +50,36 @@ export function* getDraftBills() {
     yield takeEvery(GET_DRAFTBILLS, getDraftBillsAsync);
 }
 
-function* getBillsAsync() {
+function* getDoneBillsAsync() {
     try {
-        const data = yield call(BILLS_SERVICE.GET_BILLS);
-        yield put({ type: GET_BILLS_SUCCESS, payload: data });
+        const data = yield call(BILLS_SERVICE.GET_DONE_BILLS);
+        yield put({ type: GET_DONE_BILLS_SUCCESS, payload: data });
     } catch (error) {
-        yield put({ type: GET_BILLS_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+        yield put({ type: GET_DONE_BILLS_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
     }
 }
 
-export function* getBills() {
-    yield takeEvery(GET_BILLS, getBillsAsync);
+export function* getDoneBills() {
+    yield takeEvery(GET_DONE_BILLS, getDoneBillsAsync);
+}
+
+function* getUndoneBillsAsync() {
+    try {
+        const data = yield call(BILLS_SERVICE.GET_UNDONE_BILLS);
+        yield put({ type: GET_UNDONE_BILLS_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({ type: GET_UNDONE_BILLS_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* getUndoneBills() {
+    yield takeEvery(GET_UNDONE_BILLS, getUndoneBillsAsync);
 }
 
 function* calculateBillAsync(action) {
     try {
         const data = yield call(BILLS_SERVICE.CALCULATE, action.payload);
-        yield put({ type:CALCULATE_SUCCESS, payload: data });
+        yield put({ type: CALCULATE_SUCCESS, payload: data });
     } catch (error) {
         yield put({ type: CALCULATE_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
     }
@@ -58,7 +92,7 @@ export function* calculateBill() {
 function* updatePaymentAsync(action) {
     try {
         const data = yield call(BILLS_SERVICE.UPDATE_PAYMENT, action.payload);
-        yield put({ type:UPDATE_PAYMENT_SUCCESS, payload: data });
+        yield put({ type: UPDATE_PAYMENT_SUCCESS, payload: data });
     } catch (error) {
         yield put({ type: UPDATE_PAYMENT_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
     }
@@ -66,4 +100,17 @@ function* updatePaymentAsync(action) {
 
 export function* updatePayment() {
     yield takeEvery(UPDATE_PAYMENT, updatePaymentAsync);
+}
+
+function* getUnpaidBillsCountAsync() {
+    try {
+        const data = yield call(BILLS_SERVICE.GET_UNPAIDBILLS_COUNT);
+        yield put({ type: GET_UNPAIDBILLS_COUNT_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({ type: GET_UNPAIDBILLS_COUNT_ERROR, payload: error.response ? error.response.data : "Something went wrong" });
+    }
+}
+
+export function* getUnpaidBillsCount() {
+    yield takeEvery(GET_UNPAIDBILLS_COUNT, getUnpaidBillsCountAsync);
 }
