@@ -22,10 +22,23 @@ public class BillsController {
     @Autowired
     private ReadFileService readFileService;
 
+    @GetMapping("/get/done_bills")
+    public List<Bills> getDoneBills(){
+        return billsService.getDoneBills();
+    }
+
+    @GetMapping("/get/undone_bills")
+    public List<Bills> getUndoneBills(){
+        return billsService.getUndoneBills();
+    }
+
     @GetMapping("/get/bills")
-    public List<Bills> getDraftBills(){
+    public List<Bills> getAllBills(){
         return billsService.getAllBills();
     }
+
+    @GetMapping("/get/unpaid_bills_count")
+    public Long getUnpaidBillsCount(){ return billsService.getUnpaidBillsCount();}
 
     @PutMapping("/calculate")
     public Bills updateBillCharges(

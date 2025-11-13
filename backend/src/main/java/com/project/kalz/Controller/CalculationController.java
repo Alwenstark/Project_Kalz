@@ -16,7 +16,7 @@ public class CalculationController {
     @Autowired
     private CalculationService calculationService;
 
-    @GetMapping("/get/draft-bills")
+    @GetMapping("/get/draft_bills")
     public List<Calculation> getDraftBills(){
         return calculationService.getAllBills();
     }
