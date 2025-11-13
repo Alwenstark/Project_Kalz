@@ -1,19 +1,25 @@
 import {
-  FETCH_BILLS,
-  FETCH_BILLS_SUCCESS,
-  FETCH_BILLS_ERROR,
-  GET_DRAFTBILLS,
-  GET_DRAFTBILLS_SUCCESS,
-  GET_DRAFTBILLS_ERROR,
-  GET_BILLS,
-  GET_BILLS_SUCCESS,
-  GET_BILLS_ERROR,
-  CALCULATE,
-  CALCULATE_SUCCESS,
-  CALCULATE_ERROR,
-  UPDATE_PAYMENT,
-  UPDATE_PAYMENT_SUCCESS,
-  UPDATE_PAYMENT_ERROR,
+    FETCH_BILLS,
+    FETCH_BILLS_SUCCESS,
+    FETCH_BILLS_ERROR,
+    GET_DRAFTBILLS,
+    GET_DRAFTBILLS_SUCCESS,
+    GET_DRAFTBILLS_ERROR,
+    GET_DONE_BILLS,
+    GET_DONE_BILLS_SUCCESS,
+    GET_DONE_BILLS_ERROR,
+    GET_UNDONE_BILLS,
+    GET_UNDONE_BILLS_SUCCESS,
+    GET_UNDONE_BILLS_ERROR,
+    CALCULATE,
+    CALCULATE_SUCCESS,
+    CALCULATE_ERROR,
+    UPDATE_PAYMENT,
+    UPDATE_PAYMENT_SUCCESS,
+    UPDATE_PAYMENT_ERROR,
+    GET_UNPAIDBILLS_COUNT,
+    GET_UNPAIDBILLS_COUNT_SUCCESS,
+    GET_UNPAIDBILLS_COUNT_ERROR,
 } from '../../constants/actionTypes';
 
 export const fetchBills = () => ({
@@ -44,17 +50,31 @@ export const getDraftBillsError = (error) => ({
     payload: error,
 });
 
-export const getBills = () => ({
-    type: GET_BILLS,
+export const getDoneBills = () => ({
+    type: GET_DONE_BILLS,
 });
 
-export const getBillsSuccess = (totalBills) => ({
-    type: GET_BILLS_SUCCESS,
-    payload: totalBills,
+export const getDoneBillsSuccess = (donebills) => ({
+    type: GET_DONE_BILLS_SUCCESS,
+    payload: donebills,
 });
 
-export const getBillsError = (error) => ({
-    type: GET_BILLS_ERROR,
+export const getDoneBillsError = (error) => ({
+    type: GET_DONE_BILLS_ERROR,
+    payload: error,
+});
+
+export const getUndoneBills = () => ({
+    type: GET_UNDONE_BILLS,
+});
+
+export const getUndoneBillsSuccess = (undonebills) => ({
+    type: GET_UNDONE_BILLS_SUCCESS,
+    payload: undonebills,
+});
+
+export const getUndoneBillsError = (error) => ({
+    type: GET_UNDONE_BILLS_ERROR,
     payload: error,
 });
 
@@ -74,16 +94,30 @@ export const calculateBillError = (error) => ({
 });
 
 export const updatePayment = (payload) => ({
-  type: UPDATE_PAYMENT,
-  payload,
+    type: UPDATE_PAYMENT,
+    payload,
 });
 
 export const updatePaymentSuccess = (bill) => ({
-  type: UPDATE_PAYMENT_SUCCESS,
-  payload: bill,
+    type: UPDATE_PAYMENT_SUCCESS,
+    payload: bill,
 });
 
 export const updatePaymentError = (error) => ({
-  type: UPDATE_PAYMENT_ERROR,
-  payload: error,
+    type: UPDATE_PAYMENT_ERROR,
+    payload: error,
+});
+
+export const getUnpaidBillsCount = () => ({
+    type: GET_UNPAIDBILLS_COUNT,
+});
+
+export const getUnpaidBillsCountSuccess = (unpaidCount) => ({
+    type: GET_UNPAIDBILLS_COUNT_SUCCESS,
+    payload: unpaidCount,
+});
+
+export const getUnpaidBillsCountError = (error) => ({
+    type: GET_UNPAIDBILLS_COUNT_ERROR,
+    payload: error,
 });

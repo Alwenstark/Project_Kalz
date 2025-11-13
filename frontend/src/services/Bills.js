@@ -22,9 +22,18 @@ const getDraftBills = async () => {
     }
 }
 
-const getBills = async () => {
+const getDoneBills = async () => {
     try {
-        const response = await axios.get(HOST + BILLS_API.GET_BILLS, { withCredentials: true });
+        const response = await axios.get(HOST + BILLS_API.GET_DONE_BILLS, { withCredentials: true });
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+}
+
+const getUndoneBills = async () => {
+    try {
+        const response = await axios.get(HOST + BILLS_API.GET_UNDONE_BILLS, { withCredentials: true });
         return response.data;
     } catch (error) {
         throw error;
@@ -63,10 +72,21 @@ const updatePayment = async (payload) => {
     }
 };
 
+const getUnpaidBillsCount = async () => {
+    try {
+        const response = await axios.get(HOST + BILLS_API.GET_UNPAIDBILLS_COUNT, { withCredentials: true });
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+}
+
 export const BILLS_SERVICE = {
     FETCH_BILLS: fetchBills,
     GET_DRAFTBILLS: getDraftBills,
-    GET_BILLS: getBills,
+    GET_DONE_BILLS: getDoneBills,
+    GET_UNDONE_BILLS:getUndoneBills,
     CALCULATE:calculateBill,
     UPDATE_PAYMENT:updatePayment,
+    GET_UNPAIDBILLS_COUNT:getUnpaidBillsCount,
 };

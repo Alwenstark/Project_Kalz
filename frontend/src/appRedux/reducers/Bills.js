@@ -1,24 +1,33 @@
-import { 
-    FETCH_BILLS, 
-    FETCH_BILLS_SUCCESS, 
-    FETCH_BILLS_ERROR, 
-    GET_DRAFTBILLS, 
-    GET_DRAFTBILLS_SUCCESS, 
-    GET_DRAFTBILLS_ERROR, 
-    GET_BILLS, 
-    GET_BILLS_SUCCESS, 
-    GET_BILLS_ERROR, 
-    CALCULATE, 
-    CALCULATE_SUCCESS, 
+import {
+    FETCH_BILLS,
+    FETCH_BILLS_SUCCESS,
+    FETCH_BILLS_ERROR,
+    GET_DRAFTBILLS,
+    GET_DRAFTBILLS_SUCCESS,
+    GET_DRAFTBILLS_ERROR,
+    GET_DONE_BILLS,
+    GET_DONE_BILLS_SUCCESS,
+    GET_DONE_BILLS_ERROR,
+    GET_UNDONE_BILLS,
+    GET_UNDONE_BILLS_SUCCESS,
+    GET_UNDONE_BILLS_ERROR,
+    CALCULATE,
+    CALCULATE_SUCCESS,
     CALCULATE_ERROR,
     UPDATE_PAYMENT,
     UPDATE_PAYMENT_SUCCESS,
-    UPDATE_PAYMENT_ERROR} from '../../constants/actionTypes';
+    UPDATE_PAYMENT_ERROR,
+    GET_UNPAIDBILLS_COUNT,
+    GET_UNPAIDBILLS_COUNT_SUCCESS,
+    GET_UNPAIDBILLS_COUNT_ERROR
+} from '../../constants/actionTypes';
 
 const INIT_STATE = {
     bills: [],
     draftbills: [],
-    totalBills: [],
+    donebills: [],
+    undonebills: [],
+    unpaidCount: 0, 
     loading: false,
     fetchSuccess: false,
     error: null,
@@ -32,23 +41,33 @@ const Bills = (state = INIT_STATE, action) => {
             return { ...state, loading: false, fetchSuccess: true, bills: action.payload, error: null };
         case FETCH_BILLS_ERROR:
             return { ...state, loading: false, error: action.payload };
+
         case GET_DRAFTBILLS:
             return { ...state, loading: true, error: null };
         case GET_DRAFTBILLS_SUCCESS:
             return { ...state, loading: false, draftbills: action.payload, error: null };
         case GET_DRAFTBILLS_ERROR:
             return { ...state, loading: false, error: action.payload };
-        case GET_BILLS:
+
+        case GET_DONE_BILLS:
             return { ...state, loading: true, error: null };
-        case GET_BILLS_SUCCESS:
-            return { ...state, loading: false, totalBills: action.payload, error: null };
-        case GET_BILLS_ERROR:
+        case GET_DONE_BILLS_SUCCESS:
+            return { ...state, loading: false, donebills: action.payload, error: null };
+        case GET_DONE_BILLS_ERROR:
             return { ...state, loading: false, error: action.payload };
+
+        case GET_UNDONE_BILLS:
+            return { ...state, loading: true, error: null };
+        case GET_UNDONE_BILLS_SUCCESS:
+            return { ...state, loading: false, undonebills: action.payload, error: null };
+        case GET_UNDONE_BILLS_ERROR:
+            return { ...state, loading: false, error: action.payload };
+
         case CALCULATE:
             return { ...state, loading: true, error: null };
         case CALCULATE_SUCCESS:
             return {
-                ...state, loading: false, totalBills: state.totalBills.map(bill =>
+                ...state, loading: false, undonebills: state.undonebills.map(bill =>
                     bill.vehicleNo === action.payload.vehicleNo && bill.billDate === action.payload.billDate
                         ? action.payload
                         : bill
@@ -56,13 +75,14 @@ const Bills = (state = INIT_STATE, action) => {
             };
         case CALCULATE_ERROR:
             return { ...state, loading: false, error: action.payload };
+            
         case UPDATE_PAYMENT:
             return { ...state, loading: true, error: null };
         case UPDATE_PAYMENT_SUCCESS:
             return {
                 ...state,
                 loading: false,
-                totalBills: state.totalBills.map(bill =>
+                donebills: state.donebills.map(bill =>
                     bill.vehicleNo === action.payload.vehicleNo && bill.billDate === action.payload.billDate
                         ? { ...bill, ...action.payload }
                         : bill
@@ -71,6 +91,14 @@ const Bills = (state = INIT_STATE, action) => {
             };
         case UPDATE_PAYMENT_ERROR:
             return { ...state, loading: false, error: action.payload };
+        
+        case GET_UNPAIDBILLS_COUNT:
+            return { ...state, loading: true, error: null };
+        case GET_UNPAIDBILLS_COUNT_SUCCESS:
+            return { ...state, loading: false, unpaidCount: action.payload, error: null }; 
+        case GET_UNPAIDBILLS_COUNT_ERROR:
+            return { ...state, loading: false, error: action.payload };
+
         default:
             return state;
     }

@@ -4,6 +4,7 @@ import { TruckOutlined, FileTextOutlined, DollarOutlined } from '@ant-design/ico
 import dayjs from 'dayjs';
 import { useSelector, useDispatch } from 'react-redux';
 import { getTrucks, getTransports } from '../appRedux/actions/AddTruck';
+import { getUnpaidBillsCount } from '../appRedux/actions/Bills';
 import { getRates } from '../appRedux/actions/Rates'; // import rates action
 
 const Dashboard = () => {
@@ -16,6 +17,9 @@ const Dashboard = () => {
 
   // ✅ Rates from Redux
   const { rates = {} } = useSelector((state) => state.rates || {});
+  const { unpaidCount = 0 } = useSelector((state) => state.bills || {});
+
+
 
   console.log("rates:", rates)
 
@@ -23,7 +27,8 @@ const Dashboard = () => {
   useEffect(() => {
     dispatch(getTransports());
     dispatch(getTrucks());
-    dispatch(getRates()); // fetch rates
+    dispatch(getRates());
+    dispatch(getUnpaidBillsCount());
   }, [dispatch]);
 
   // Sample bills data (unchanged)
@@ -59,8 +64,6 @@ const Dashboard = () => {
   // Calculate stats dynamically from Redux state
   const totalVehicles = trucksArray.length;
   const totalTransports = transportsArray.length;
-  const unpaidBills = bills.filter((b) => !b.pay).length;
-  const paidBills = bills.filter((b) => b.pay).length;
 
   // Rates from Redux
   const weekdayRate = rates?.data?.weekdayRate || 0;
@@ -70,6 +73,29 @@ const Dashboard = () => {
   return (
     <div style={{ padding: 20 }}>
       <h2>Dashboard</h2>
+
+      {/* Weekday & Sunday Rate Cards */}
+      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
+        <Col xs={24} sm={12}>
+          <Card>
+            <Statistic
+              title="Weekday Rate"
+              value={weekdayRate}
+              prefix={<DollarOutlined />}
+            />
+          </Card>
+        </Col>
+
+        <Col xs={24} sm={12}>
+          <Card>
+            <Statistic
+              title="Sunday Rate"
+              value={sundayRate}
+              prefix={<DollarOutlined />}
+            />
+          </Card>
+        </Col>
+      </Row>
 
       {/* Summary Cards */}
       <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
@@ -97,43 +123,9 @@ const Dashboard = () => {
           <Card>
             <Statistic
               title="Unpaid Bills"
-              value={unpaidBills}
+              value={unpaidCount}
               valueStyle={{ color: 'red' }}
               prefix={<FileTextOutlined />}
-            />
-          </Card>
-        </Col>
-
-        <Col xs={24} sm={12} md={6}>
-          <Card>
-            <Statistic
-              title="Paid Bills"
-              value={paidBills}
-              valueStyle={{ color: 'green' }}
-              prefix={<FileTextOutlined />}
-            />
-          </Card>
-        </Col>
-      </Row>
-
-      {/* Weekday & Sunday Rate Cards */}
-      <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
-        <Col xs={24} sm={12}>
-          <Card>
-            <Statistic
-              title="Weekday Rate"
-              value={weekdayRate}
-              prefix={<DollarOutlined />}
-            />
-          </Card>
-        </Col>
-
-        <Col xs={24} sm={12}>
-          <Card>
-            <Statistic
-              title="Sunday Rate"
-              value={sundayRate}
-              prefix={<DollarOutlined />}
             />
           </Card>
         </Col>

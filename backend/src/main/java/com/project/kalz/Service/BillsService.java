@@ -322,8 +322,22 @@ public class BillsService {
     }
 
 
+    public List<Bills> getDoneBills() {
+        return billsRepository.findAllByStatus(Status.DONE);
+    }
+
+    public List<Bills> getUndoneBills() {
+        return billsRepository.findAllByStatus(Status.UNDONE);
+    }
 
     public List<Bills> getAllBills() {
         return billsRepository.findAll();
     }
+
+    public long getUnpaidBillsCount() {
+        return billsRepository.findAll().stream()
+                .filter(bill -> bill.getPayment_status() == PaymentStatus.UNPAID)
+                .count();
+    }
+
 }
