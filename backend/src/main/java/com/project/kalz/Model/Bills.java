@@ -62,14 +62,14 @@ public class Bills {
     @Column(name = "total_sunday_amount", precision = 10, scale = 2, nullable = false)
     private BigDecimal total_sunday_amount = BigDecimal.ZERO;
 
-    @Column(name = "total_ton", precision = 10, scale = 2, nullable = false)
-    private BigDecimal total_ton = BigDecimal.ZERO;
+    @Column(name = "total_ton", nullable = false)
+    private double total_ton = 0.0;
 
     @Column(name = "total_weekday_ton", nullable = false)
     private double total_weekday_ton = 0.0;
 
-    @Column(name = "total_sunday_ton", precision = 10, scale = 2, nullable = false)
-    private BigDecimal total_sunday_ton = BigDecimal.ZERO;
+    @Column(name = "total_sunday_ton", nullable = false)
+    private double total_sunday_ton = 0.0;
 
     @Column(name = "total_trips", nullable = false)
     private double total_trips = 0;

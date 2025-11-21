@@ -50,14 +50,14 @@ public class WeekBills {
     @Column(name = "sunday_amount", precision = 10, scale = 2)
     private BigDecimal sunday_amount;
 
-    @Column(name = "total_ton", precision = 10, scale = 2, nullable = false)
-    private BigDecimal total_ton;
+    @Column(name = "total_ton",nullable = false)
+    private double total_ton;
 
     @Column(name = "weekday_ton", nullable = false)
     private double weekday_ton;
 
-    @Column(name = "sunday_ton", nullable = false, precision = 10, scale = 2)
-    private BigDecimal sunday_ton;
+    @Column(name = "sunday_ton", nullable = false)
+    private double sunday_ton;
 
     @Column(name = "total_trips", nullable = false)
     private double total_trips;
