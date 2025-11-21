@@ -20,6 +20,12 @@ import {
     GET_UNPAIDBILLS_COUNT,
     GET_UNPAIDBILLS_COUNT_SUCCESS,
     GET_UNPAIDBILLS_COUNT_ERROR,
+    POST_MANUAL_BILL,
+    POST_MANUAL_BILL_SUCCESS,
+    POST_MANUAL_BILL_ERROR,
+    GET_MANUAL_BILL,
+    GET_MANUAL_BILL_SUCCESS,
+    GET_MANUAL_BILL_ERROR,
 } from '../../constants/actionTypes';
 
 export const fetchBills = () => ({
@@ -120,4 +126,40 @@ export const getUnpaidBillsCountSuccess = (unpaidCount) => ({
 export const getUnpaidBillsCountError = (error) => ({
     type: GET_UNPAIDBILLS_COUNT_ERROR,
     payload: error,
+});
+
+export const PostManualBill = (payload) => {
+    return {
+        type: POST_MANUAL_BILL,
+        payload: payload,
+    };
+};
+
+export const PostManualBillSuccess = (payload) => {
+    return {
+        type: POST_MANUAL_BILL_SUCCESS,
+        payload: payload,
+    };
+};
+
+export const PostManualBillError = (payload) => {
+    return {
+        type: POST_MANUAL_BILL_ERROR,
+        payload: payload,
+    };
+};
+
+export const getManualBill = (payload) => ({
+    type: GET_MANUAL_BILL,
+    payload,
+});
+
+export const getManualBillSuccess = (manualbills) => ({
+  type: GET_MANUAL_BILL_SUCCESS,
+  payload: manualbills,
+});
+
+export const getManualBillError = (error) => ({
+  type: GET_MANUAL_BILL_ERROR,
+  payload: error,
 });

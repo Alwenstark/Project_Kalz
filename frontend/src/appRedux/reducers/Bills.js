@@ -19,7 +19,13 @@ import {
     UPDATE_PAYMENT_ERROR,
     GET_UNPAIDBILLS_COUNT,
     GET_UNPAIDBILLS_COUNT_SUCCESS,
-    GET_UNPAIDBILLS_COUNT_ERROR
+    GET_UNPAIDBILLS_COUNT_ERROR,
+    POST_MANUAL_BILL,
+    POST_MANUAL_BILL_SUCCESS,
+    POST_MANUAL_BILL_ERROR,
+    GET_MANUAL_BILL,
+    GET_MANUAL_BILL_SUCCESS,
+    GET_MANUAL_BILL_ERROR
 } from '../../constants/actionTypes';
 
 const INIT_STATE = {
@@ -27,7 +33,8 @@ const INIT_STATE = {
     draftbills: [],
     donebills: [],
     undonebills: [],
-    unpaidCount: 0, 
+    manualbills:[],
+    unpaidCount: 0,
     loading: false,
     fetchSuccess: false,
     error: null,
@@ -75,7 +82,7 @@ const Bills = (state = INIT_STATE, action) => {
             };
         case CALCULATE_ERROR:
             return { ...state, loading: false, error: action.payload };
-            
+
         case UPDATE_PAYMENT:
             return { ...state, loading: true, error: null };
         case UPDATE_PAYMENT_SUCCESS:
@@ -91,12 +98,26 @@ const Bills = (state = INIT_STATE, action) => {
             };
         case UPDATE_PAYMENT_ERROR:
             return { ...state, loading: false, error: action.payload };
-        
+
         case GET_UNPAIDBILLS_COUNT:
             return { ...state, loading: true, error: null };
         case GET_UNPAIDBILLS_COUNT_SUCCESS:
-            return { ...state, loading: false, unpaidCount: action.payload, error: null }; 
+            return { ...state, loading: false, unpaidCount: action.payload, error: null };
         case GET_UNPAIDBILLS_COUNT_ERROR:
+            return { ...state, loading: false, error: action.payload };
+
+        case POST_MANUAL_BILL:
+            return { ...state, loading: true, error: null };
+        case POST_MANUAL_BILL_SUCCESS:
+            return { ...state, loading: false, rates: [...state.rates, action.payload], error: null };
+        case POST_MANUAL_BILL_ERROR:
+                    return { ...state, loading: false, error: action.payload };
+
+        case GET_MANUAL_BILL:
+            return { ...state, loading: true, error: null };
+        case GET_MANUAL_BILL_SUCCESS:
+            return { ...state, loading: false, manualbills: action.payload, error: null };
+        case GET_MANUAL_BILL_ERROR:
             return { ...state, loading: false, error: action.payload };
 
         default:

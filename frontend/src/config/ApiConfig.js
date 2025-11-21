@@ -18,7 +18,9 @@ export const APICONFIG = Object.freeze({
     GET_UNDONE_BILLS: "/get/undone_bills",
     CALCULATE: "/calculate",
     UPDATE_PAYMENT: "/updatePayment",
-    GET_UNPAIDBILLS_COUNT:"/get/unpaid_bills_count"
+    GET_UNPAIDBILLS_COUNT:"/get/unpaid_bills_count",
+    POST_MANUAL_BILL:"/manual/calculate",
+    GET_MANUAL_BILL:"/get/manual-bills",
   }
 
 
