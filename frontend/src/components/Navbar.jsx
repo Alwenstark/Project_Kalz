@@ -85,7 +85,7 @@ const Navbar = () => {
             fontSize: '1.5rem',
           }}
         >
-          Selvanath'an Transport
+          {/* Selvanath'an Transport */}
         </Title>
 
         <SettingOutlined

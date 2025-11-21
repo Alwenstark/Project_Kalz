@@ -20,7 +20,12 @@ import {
     UPDATE_PAYMENT_ERROR,
     GET_UNPAIDBILLS_COUNT,
     GET_UNPAIDBILLS_COUNT_SUCCESS,
-    GET_UNPAIDBILLS_COUNT_ERROR, } from '../../constants/actionTypes';
+    GET_UNPAIDBILLS_COUNT_ERROR,
+    POST_MANUAL_BILL_SUCCESS,
+    POST_MANUAL_BILL_ERROR,
+    POST_MANUAL_BILL,
+    GET_MANUAL_BILL, GET_MANUAL_BILL_SUCCESS, GET_MANUAL_BILL_ERROR
+} from '../../constants/actionTypes';
 import { BILLS_SERVICE } from '../../services/Bills';
 
 function* fetchBillsAsync() {
@@ -114,3 +119,37 @@ function* getUnpaidBillsCountAsync() {
 export function* getUnpaidBillsCount() {
     yield takeEvery(GET_UNPAIDBILLS_COUNT, getUnpaidBillsCountAsync);
 }
+
+function* PostManualBillAsync(action) {
+    try {
+        const data = yield call(BILLS_SERVICE.POST_MANUAL_BILL, action.payload);
+        yield put({ type: POST_MANUAL_BILL_SUCCESS, payload: { data } });
+    } catch (error) {
+        yield put({
+            type: POST_MANUAL_BILL_ERROR,
+            payload: error.response ? error.response.data : { error: "Something went wrong" },
+        });
+    }
+}
+
+export function* PostManualBill() {
+    yield takeEvery(POST_MANUAL_BILL, PostManualBillAsync);
+}
+
+function* getManualBillAsync(action) {
+    try {
+        const data = yield call(BILLS_SERVICE.GET_MANUAL_BILL, action.payload);
+        yield put({ type: GET_MANUAL_BILL_SUCCESS, payload: data });
+    } catch (error) {
+        yield put({
+            type: GET_MANUAL_BILL_ERROR,
+            payload: error.response ? error.response.data : "Something went wrong"
+        });
+    }
+}
+
+export function* getManualBill() {
+    yield takeEvery(GET_MANUAL_BILL, getManualBillAsync);
+}
+
+

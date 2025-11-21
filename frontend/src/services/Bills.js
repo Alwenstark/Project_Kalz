@@ -81,12 +81,46 @@ const getUnpaidBillsCount = async () => {
     }
 }
 
+const PostBill = async (payload) => {
+    try {
+        const response = await axios.post(HOST + BILLS_API.POST_MANUAL_BILL, payload, {
+            withCredentials: true,
+        });
+        return response;
+    } catch (error) {
+        throw error;
+    }
+};
+
+const getManualBill = async (payload) => {
+    try {
+        const response = await axios.post(
+            HOST + BILLS_API.GET_MANUAL_BILL,
+            {
+                vehicleNo: payload.vehicleNo,
+                billDate: payload.billDate,
+                week: payload.week
+            },
+            {
+                withCredentials: true
+            }
+        );
+        return response.data;
+    } catch (error) {
+        throw error;
+    }
+};
+
+
+
 export const BILLS_SERVICE = {
     FETCH_BILLS: fetchBills,
     GET_DRAFTBILLS: getDraftBills,
     GET_DONE_BILLS: getDoneBills,
-    GET_UNDONE_BILLS:getUndoneBills,
-    CALCULATE:calculateBill,
-    UPDATE_PAYMENT:updatePayment,
-    GET_UNPAIDBILLS_COUNT:getUnpaidBillsCount,
+    GET_UNDONE_BILLS: getUndoneBills,
+    CALCULATE: calculateBill,
+    UPDATE_PAYMENT: updatePayment,
+    GET_UNPAIDBILLS_COUNT: getUnpaidBillsCount,
+    POST_MANUAL_BILL: PostBill,
+    GET_MANUAL_BILL: getManualBill,
 };

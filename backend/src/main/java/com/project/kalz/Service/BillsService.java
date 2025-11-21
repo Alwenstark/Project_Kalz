@@ -73,9 +73,9 @@ public class BillsService {
         BigDecimal totalAmount = BigDecimal.ZERO;
         BigDecimal totalWeekdayAmount = BigDecimal.ZERO;
         BigDecimal totalSundayAmount = BigDecimal.ZERO;
-        BigDecimal totalTons = BigDecimal.ZERO;
+        double totalTons = 0;
         double totalWeekdayTons = 0;
-        BigDecimal totalSundayTons = BigDecimal.ZERO;
+        double totalSundayTons = 0;
         double totalTrips = 0;
 
         String firstDate = null;
@@ -94,9 +94,9 @@ public class BillsService {
             totalAmount = totalAmount.add(calc.getTotal_amount());
             totalWeekdayAmount = totalWeekdayAmount.add(calc.getWeekday_amount());
             totalSundayAmount = totalSundayAmount.add(calc.getSunday_amount());
-            totalTons = totalTons.add(calc.getTotal_ton());
+            totalTons += calc.getTotal_ton();
             totalWeekdayTons += calc.getWeekday_ton();
-            totalSundayTons = totalSundayTons.add(calc.getSunday_ton());
+            totalSundayTons += calc.getSunday_ton();
             totalTrips += calc.getTotal_trips();
 
             if (calc.getTripType() != null) {

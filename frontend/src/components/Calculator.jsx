@@ -8,6 +8,8 @@ import {
   Form,
   Checkbox,
   Upload,
+  Select,
+  Input,
 } from "antd";
 import { UploadOutlined } from "@ant-design/icons";
 import { useDispatch, useSelector } from "react-redux";
@@ -16,6 +18,8 @@ import {
   getDraftBills,
   getUndoneBills,
   calculateBill,
+  PostManualBill,
+  getManualBill
 } from "../appRedux/actions/Bills";
 import { useNotifier } from "./NotificationProvider";
 
@@ -25,6 +29,7 @@ const Calculator = () => {
 
   const draftBillsData = useSelector((state) => state.bills.draftbills);
   const billsData = useSelector((state) => state.bills.undonebills);
+  const manualBillsData = useSelector((state) => state.bills.manualbills);
   const loading = useSelector((state) => state.bills.loading);
 
   const [modalVisible, setModalVisible] = useState(false);
@@ -36,20 +41,37 @@ const Calculator = () => {
   const [trips, setTrips] = useState([]);
   const [balanceAmount, setBalanceAmount] = useState(0);
   const [taxAmount, setTaxAmount] = useState(0);
+  const [tripModalVisible, setTripModalVisible] = useState(false);
+  const [newTrip, setNewTrip] = useState({
+    week: "",
+    tripType: "",
+    weeklyTrips: 0,
+    sundayTrips: 0,
+    weeklyTon: 0,
+    sundayTon: 0,
+    weekAmount: 0,
+    sundayAmount: 0,
+  });
+
 
   useEffect(() => {
     dispatch(getDraftBills());
     dispatch(getUndoneBills());
   }, [dispatch]);
 
-  // ✅ Notification when bills fetched
   useEffect(() => {
-    if (!loading && draftBillsData && draftBillsData.length > 0) {
-      notify.success("Bills Fetched");
-    } else {
-      notify.error("Unable to Fetch Bills");
-    }
-  }, [loading, draftBillsData, notify]);
+    if (!selectedVehicle) return;
+
+    // Run calculate after manual bills are loaded
+    const run = () => {
+      handleCalculateClick(selectedVehicle);
+    };
+
+    run();
+  }, [manualBillsData, selectedVehicle]);
+
+
+
 
   const handleCalculateClick = (record) => {
     setSelectedVehicle(record);
@@ -96,9 +118,11 @@ const Calculator = () => {
         billDate: b.billDate,
       }));
 
-    console.log("✅ Filtered weekly trips:", vehicleTrips);
+    const manualTrips = getManualTrips(manualBillsData, record, vehicleTrips.length);
+    setTrips([...vehicleTrips, ...manualTrips]);
 
-    setTrips(vehicleTrips);
+
+    setTrips([...vehicleTrips, ...manualTrips]);
     const total = record.total_amount || 0;
     setBalanceAmount(total);
     setTaxAmount(0);
@@ -163,8 +187,8 @@ const Calculator = () => {
 
 
   const scanBills = () => {
-    dispatch(fetchBills());
     notify.info("Fetching Bills", "Refreshing bill list...");
+    dispatch(fetchBills());
   };
 
   const uploadProps = {
@@ -193,14 +217,41 @@ const Calculator = () => {
     const diesel = form.getFieldValue("diesel") || 0;
     const tax = form.getFieldValue("tax") || 0;
     const rto = form.getFieldValue("rto") || 0;
-
-    // Conditions for enabling Save
     const isDieselFilled = diesel > 0;
     const isTaxValid = !enableTax || (enableTax && tax > 0);
     const isRtoValid = !enableRTO || (enableRTO && rto > 0);
 
     setIsSaveEnabled(isDieselFilled && isTaxValid && isRtoValid);
   };
+
+  const handleManualbills = async (record) => {
+    return await dispatch(getManualBill({
+      vehicleNo: record.vehicleNo,
+      billDate: record.billDate,
+    }));
+  };
+
+
+  const getManualTrips = (manualBillsData, record, startIndex) => {
+    return manualBillsData
+      .filter((m) =>
+        m.vehicleNo === record.vehicleNo &&
+        m.billDate === record.billDate
+      )
+      .map((m, index) => ({
+        key: startIndex + index + 1,
+        week: m.week,
+        tripType: m.tripType,
+        weeklyTrips: m.weekdayTrip,
+        sundayTrips: m.sundayTrip,
+        weeklyTon: m.weekdayTon,
+        sundayTon: m.sundayTon,
+        weekAmount: m.weekdayAmount,
+        sundayAmount: m.sundayAmount,
+      }));
+  };
+
+
 
   const vehicleColumns = [
     { title: "Vehicle No", dataIndex: "vehicleNo", key: "vehicleNo" },
@@ -244,9 +295,18 @@ const Calculator = () => {
       title: "Action",
       key: "action",
       render: (_, record) => (
-        <Button type="primary" onClick={() => handleCalculateClick(record)}>
+        <Button
+          type="primary"
+          onClick={async () => {
+            await handleManualbills(record);
+            setSelectedVehicle(record);
+          }}
+
+
+        >
           Calculate
         </Button>
+
       ),
     },
   ];
@@ -307,7 +367,15 @@ const Calculator = () => {
             size="small"
             scroll={{ x: "max-content" }}
           />
-
+          <div style={{ margin: "15px 0", textAlign: "right" }}>
+            <Button
+              type="primary"
+              style={{ marginBottom: 10 }}
+              onClick={() => setTripModalVisible(true)}
+            >
+              + Add Trip
+            </Button>
+          </div>
           <Table
             dataSource={
               selectedVehicle
@@ -465,6 +533,125 @@ const Calculator = () => {
           </Form.Item>
         </Form>
       </Modal>
+      <Modal
+        title="Add Trip"
+        open={tripModalVisible}
+        onCancel={() => setTripModalVisible(false)}
+        footer={null}
+      >
+        <Form
+          layout="vertical"
+          onFinish={async () => {
+            const tripPayload = {
+              vehicleNo: selectedVehicle.vehicleNo,
+              billDate: selectedVehicle.billDate,
+              week: newTrip.week,
+              tripType: newTrip.tripType,
+              weekdayTrip: Number(newTrip.weeklyTrips),
+              sundayTrip: Number(newTrip.sundayTrips),
+              weekdayTon: Number(newTrip.weeklyTon),
+              sundayTon: Number(newTrip.sundayTon),
+            };
+
+            try {
+              await dispatch(PostManualBill(tripPayload));
+
+              // 🔥 fetch only this trip set
+              await dispatch(getManualBill({
+                vehicleNo: selectedVehicle.vehicleNo,
+                billDate: selectedVehicle.billDate,
+                week: newTrip.week
+              }));
+
+              notify.success("Trip Saved", "Trip sent to backend successfully.");
+
+              setTripModalVisible(false);
+
+              dispatch(getDraftBills());
+              dispatch(getUndoneBills());
+
+            } catch (err) {
+              notify.error("Error", "Could not save trip.");
+            }
+          }}
+
+        >
+          <Form.Item label="Week" required>
+            <Select
+              style={{ width: "100%" }}
+              value={newTrip.week}
+              onChange={(v) => setNewTrip({ ...newTrip, week: v })}
+              placeholder="Select Week"
+            >
+              <Select.Option value="WEEK1">WEEK 1</Select.Option>
+              <Select.Option value="WEEK2">WEEK 2</Select.Option>
+              <Select.Option value="WEEK3">WEEK 3</Select.Option>
+              <Select.Option value="WEEK4">WEEK 4</Select.Option>
+            </Select>
+          </Form.Item>
+
+          <Form.Item label="Trip Type" required>
+            <Select
+              style={{ width: "100%" }}
+              value={newTrip.tripType}
+              onChange={(v) => setNewTrip({ ...newTrip, tripType: v })}
+              placeholder="Select Trip Type"
+            >
+              <Select.Option value="ROUND">ROUND</Select.Option>
+              <Select.Option value="STRAIGHT">STRAIGHT</Select.Option>
+              <Select.Option value="ROUND_AND_STRAIGHT">ROUND & STRAIGHT</Select.Option>
+            </Select>
+          </Form.Item>
+
+
+          <Form.Item label="Weekly Trips">
+            <Input
+              style={{ width: "100%" }}
+              value={newTrip.weeklyTrips}
+              onChange={(e) =>
+                setNewTrip({ ...newTrip, weeklyTrips: e.target.value })
+              }
+            />
+          </Form.Item>
+
+          <Form.Item label="Sunday Trips">
+            <Input
+              style={{ width: "100%" }}
+              value={newTrip.sundayTrips}
+              onChange={(e) =>
+                setNewTrip({ ...newTrip, sundayTrips: e.target.value })
+              }
+            />
+          </Form.Item>
+
+          <Form.Item label="Weekly Ton">
+            <Input
+              style={{ width: "100%" }}
+              value={newTrip.weeklyTon}
+              onChange={(e) =>
+                setNewTrip({ ...newTrip, weeklyTon: e.target.value })
+              }
+            />
+          </Form.Item>
+
+          <Form.Item label="Sunday Ton">
+            <Input
+              style={{ width: "100%" }}
+              value={newTrip.sundayTon}
+              onChange={(e) =>
+                setNewTrip({ ...newTrip, sundayTon: e.target.value })
+              }
+            />
+          </Form.Item>
+
+          <Form.Item>
+            <Button type="primary" htmlType="submit">
+              Save Trip
+            </Button>
+          </Form.Item>
+        </Form>
+      </Modal>
+
     </div>
   );
 };
