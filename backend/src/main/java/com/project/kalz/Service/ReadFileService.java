@@ -6,6 +6,7 @@ import com.project.kalz.Model.Enum.Week;
 import com.project.kalz.Repository.TempRepository;
 import org.apache.poi.hssf.usermodel.HSSFWorkbook;
 import org.apache.poi.ss.usermodel.*;
+import org.apache.poi.ss.util.CellRangeAddress;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -24,49 +25,110 @@ public class ReadFileService {
     @Autowired
     private TempRepository tempRepository;
 
-    // --- Extract and Save Data ---
+//    // --- Extract and Save Data ---
+//    public void extractAndSaveTruckData(String filePath, boolean clearTable) throws IOException {
+//        if (clearTable) {
+//            tempRepository.deleteAll();
+//            System.out.println("🧹 Temp table cleared before first insert.");
+//        }
+//
+//        List<Map<String, String>> extractedData = extractTruckData(filePath);
+//        Map<String, Temp> truckMap = new HashMap<>();
+//
+//        for (Map<String, String> row : extractedData) {
+//            String truckNo = normalizeTruckNo(row.get("TruckNo"));
+//            Temp temp = truckMap.getOrDefault(truckNo, new Temp());
+//            temp.setVehicleNo(truckNo);
+//            temp.setWeek(convertWeek(row.get("Week")));
+//            temp.setDate(row.getOrDefault("FromDate", "") + " to " + row.getOrDefault("ToDate", ""));
+//
+//            // --- TripType conversion with abbreviation ---
+//            String tripTypeStr = row.getOrDefault("TripType", "").toUpperCase().trim();
+//            if (!tripTypeStr.isEmpty()) {
+//                switch (tripTypeStr) {
+//                    case "R" -> temp.setTripType(TripType.ROUND);
+//                    case "D" -> temp.setTripType(TripType.STRAIGHT);
+//                    default -> System.out.println("⚠️ Unknown TripType: " + tripTypeStr);
+//                }
+//            }
+//
+//            String sheet = row.get("Sheet");
+//            int trips = Integer.parseInt(row.get("Trips"));
+//            double ton = Double.parseDouble(row.get("SumOfNet2"));
+//
+//            if ("LST".equalsIgnoreCase(sheet)) {
+//                temp.setLst_trips(trips);
+//                temp.setLst_ton(ton);
+//            } else if ("Incentive".equalsIgnoreCase(sheet)) {
+//                temp.setIncentive_trips(trips);
+//                temp.setIncentive_ton(ton);
+//            }
+//
+//            truckMap.put(truckNo, temp);
+//        }
+//
+//        tempRepository.saveAll(new ArrayList<>(truckMap.values()));
+//        System.out.println("✅ Data saved from file: " + new File(filePath).getName());
+//    }
+
     public void extractAndSaveTruckData(String filePath, boolean clearTable) throws IOException {
+
         if (clearTable) {
             tempRepository.deleteAll();
             System.out.println("🧹 Temp table cleared before first insert.");
         }
 
         List<Map<String, String>> extractedData = extractTruckData(filePath);
+
+        // TruckNo + TripType is the key
         Map<String, Temp> truckMap = new HashMap<>();
 
         for (Map<String, String> row : extractedData) {
+
             String truckNo = normalizeTruckNo(row.get("TruckNo"));
-            Temp temp = truckMap.getOrDefault(truckNo, new Temp());
+            String tripTypeStr = row.getOrDefault("TripType", "").toUpperCase().trim();
+            String sheet = row.get("Sheet");
+
+            // Unique aggregation key
+            String key = truckNo + "_" + tripTypeStr;
+
+            Temp temp = truckMap.getOrDefault(key, new Temp());
+
+            // --- Base Information ---
             temp.setVehicleNo(truckNo);
             temp.setWeek(convertWeek(row.get("Week")));
             temp.setDate(row.getOrDefault("FromDate", "") + " to " + row.getOrDefault("ToDate", ""));
 
-            // --- TripType conversion with abbreviation ---
-            String tripTypeStr = row.getOrDefault("TripType", "").toUpperCase().trim();
-            if (!tripTypeStr.isEmpty()) {
-                switch (tripTypeStr) {
-                    case "R" -> temp.setTripType(TripType.ROUND);
-                    case "D" -> temp.setTripType(TripType.STRAIGHT);
-                    default -> System.out.println("⚠️ Unknown TripType: " + tripTypeStr);
-                }
+            // --- TripType Conversion ---
+            if (tripTypeStr.equals("R")) {
+                temp.setTripType(TripType.ROUND);
+            } else if (tripTypeStr.equals("D")) {
+                temp.setTripType(TripType.STRAIGHT);
+            } else {
+                System.out.println("⚠️ Unknown TripType: " + tripTypeStr);
             }
 
-            String sheet = row.get("Sheet");
+            // --- SUM trips & tons ---
             int trips = Integer.parseInt(row.get("Trips"));
             double ton = Double.parseDouble(row.get("SumOfNet2"));
 
             if ("LST".equalsIgnoreCase(sheet)) {
-                temp.setLst_trips(trips);
-                temp.setLst_ton(ton);
-            } else if ("Incentive".equalsIgnoreCase(sheet)) {
-                temp.setIncentive_trips(trips);
-                temp.setIncentive_ton(ton);
+                temp.setLst_trips(temp.getLst_trips() + trips);
+                temp.setLst_ton(temp.getLst_ton() + ton);
             }
 
-            truckMap.put(truckNo, temp);
+            if ("INCENTIVE".equalsIgnoreCase(sheet)) {
+                temp.setIncentive_trips(temp.getIncentive_trips() + trips);
+                temp.setIncentive_ton(temp.getIncentive_ton() + ton);
+            }
+
+            // Put back into map
+            truckMap.put(key, temp);
         }
 
-        tempRepository.saveAll(new ArrayList<>(truckMap.values()));
+        // Save final merged records
+        tempRepository.saveAll(truckMap.values());
+
         System.out.println("✅ Data saved from file: " + new File(filePath).getName());
     }
 
@@ -121,27 +183,44 @@ public class ReadFileService {
 
     // --- Handle merged cells ---
     private static String getMergedCellValue(Row row, Integer colIndex, Sheet sheet) {
+
         if (colIndex == null) return "";
+
         Cell cell = row.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
 
+        // Case 1: Cell has value normally
         if (cell != null && cell.getCellType() != CellType.BLANK) {
             return getCellValueAsString(cell);
         }
 
-        // Search upwards for merged cell value
-        int currentRow = row.getRowNum();
-        while (currentRow > 0) {
-            currentRow--;
-            Row prevRow = sheet.getRow(currentRow);
-            if (prevRow == null) continue;
-            Cell prevCell = prevRow.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
-            if (prevCell != null && prevCell.getCellType() != CellType.BLANK) {
-                return getCellValueAsString(prevCell);
+        // Case 2: Handle merged regions fully
+        int rowIndex = row.getRowNum();
+
+        for (int i = 0; i < sheet.getNumMergedRegions(); i++) {
+            CellRangeAddress merged = sheet.getMergedRegion(i);
+
+            if (merged.isInRange(rowIndex, colIndex)) {
+                Row firstRow = sheet.getRow(merged.getFirstRow());
+                Cell firstCell = firstRow.getCell(colIndex);
+                return getCellValueAsString(firstCell);
+            }
+        }
+
+        // Case 3: Fallback upward scan
+        int up = rowIndex;
+        while (up > 0) {
+            up--;
+            Row r = sheet.getRow(up);
+            if (r == null) continue;
+            Cell c = r.getCell(colIndex, Row.MissingCellPolicy.RETURN_BLANK_AS_NULL);
+            if (c != null && c.getCellType() != CellType.BLANK) {
+                return getCellValueAsString(c);
             }
         }
 
         return "";
     }
+
 
     private static Map<String, String> extractDateRange(Sheet sheet) {
         Map<String, String> dateRange = new HashMap<>();

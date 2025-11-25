@@ -1,6 +1,6 @@
 // src/components/Navbar.jsx
 import React, { useState, useEffect } from 'react';
-import { Layout, Typography, Modal, Form, InputNumber, Button, Switch, message } from 'antd';
+import { Layout, Typography, Modal, Form, InputNumber, Button, message } from 'antd';
 import { SettingOutlined } from '@ant-design/icons';
 import { useSelector, useDispatch } from 'react-redux';
 import { getRates, addRates } from '../appRedux/actions/Rates';
@@ -10,7 +10,6 @@ const { Title } = Typography;
 
 const Navbar = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [extraRates, setExtraRates] = useState(false);
   const [form] = Form.useForm();
   const dispatch = useDispatch();
 
@@ -23,11 +22,6 @@ const Navbar = () => {
     dispatch(getRates());
   }, [dispatch]);
 
-  // Determine if Extra Rates should be auto-enabled
-  const hasExtraRates =
-    (ratesData.weekdayRate1 && ratesData.weekdayRate1 > 0) ||
-    (ratesData.sundayRate1 && ratesData.sundayRate1 > 0);
-
   // Open modal and set form values
   const openModal = () => {
     form.setFieldsValue({
@@ -37,7 +31,6 @@ const Navbar = () => {
       sundayRate2: ratesData.sundayRate1 || 0,
     });
 
-    setExtraRates(hasExtraRates); // auto-enable if rate2 has values
     setIsModalOpen(true);
   };
 
@@ -117,33 +110,24 @@ const Navbar = () => {
           >
             <InputNumber style={{ width: '100%' }} min={0} placeholder="Enter Sunday Rate" />
           </Form.Item>
+          <>
+            <Form.Item
+              label="Weekday Rate 2"
+              name="weekRate2"
+              rules={[{ required: true, message: 'Please enter Weekday Rate 2' }]}
+            >
+              <InputNumber style={{ width: '100%' }} min={0} placeholder="Enter Weekday Rate 2" />
+            </Form.Item>
 
-          <Form.Item label="Enable Extra Rates">
-            <Switch
-              checked={extraRates} // automatically reflects rate2 values
-              onChange={setExtraRates}
-            />
-          </Form.Item>
+            <Form.Item
+              label="Sunday Rate 2"
+              name="sundayRate2"
+              rules={[{ required: true, message: 'Please enter Sunday Rate 2' }]}
+            >
+              <InputNumber style={{ width: '100%' }} min={0} placeholder="Enter Sunday Rate 2" />
+            </Form.Item>
+          </>
 
-          {extraRates && (
-            <>
-              <Form.Item
-                label="Weekday Rate 2"
-                name="weekRate2"
-                rules={[{ required: true, message: 'Please enter Weekday Rate 2' }]}
-              >
-                <InputNumber style={{ width: '100%' }} min={0} placeholder="Enter Weekday Rate 2" />
-              </Form.Item>
-
-              <Form.Item
-                label="Sunday Rate 2"
-                name="sundayRate2"
-                rules={[{ required: true, message: 'Please enter Sunday Rate 2' }]}
-              >
-                <InputNumber style={{ width: '100%' }} min={0} placeholder="Enter Sunday Rate 2" />
-              </Form.Item>
-            </>
-          )}
 
           <Form.Item>
             <Button type="primary" htmlType="submit" block>
