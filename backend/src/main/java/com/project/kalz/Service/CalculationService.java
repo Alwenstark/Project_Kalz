@@ -45,8 +45,8 @@ public class CalculationService {
             Optional<TruckList> truckOpt = truckListRepository.findByVehicleNo(temp.getVehicleNo());
             String transportName = truckOpt.map(TruckList::getTransportName).orElse("Unknown Transport");
 
-            Optional<Calculation> existingBill = calculationRepository.findByVehicleNoAndBillDateAndWeek(
-                    temp.getVehicleNo(), temp.getDate(), temp.getWeek()
+            Optional<Calculation> existingBill = calculationRepository.findByVehicleNoAndBillDateAndWeekAndTripType(
+                    temp.getVehicleNo(), temp.getDate(), temp.getWeek(), temp.getTripType()
             );
 
             if (existingBill.isPresent()) {
@@ -63,7 +63,7 @@ public class CalculationService {
                 sundayTrips = temp.getLst_trips() - temp.getIncentive_trips();
                 sundayTons = temp.getLst_ton() - temp.getIncentive_ton();
 
-                weekdayAmount = temp.getLst_ton() * rate.getWeekdayRate();
+                weekdayAmount = temp.getIncentive_ton() * rate.getWeekdayRate();
                 sundayAmount = sundayTons * rate.getSundayRate();
                 totalAmount = weekdayAmount + sundayAmount;
             }
@@ -71,7 +71,7 @@ public class CalculationService {
                 sundayTrips = temp.getLst_trips() - temp.getIncentive_trips();
                 sundayTons = temp.getLst_ton() - temp.getIncentive_ton();
 
-                weekdayAmount = temp.getLst_ton() * rate.getWeekdayRate1();
+                weekdayAmount = temp.getIncentive_ton() * rate.getWeekdayRate1();
                 sundayAmount = sundayTons * rate.getSundayRate1();
                 totalAmount = weekdayAmount + sundayAmount;
 
@@ -82,14 +82,14 @@ public class CalculationService {
             bill.setWeek(temp.getWeek());
             bill.setTransportName(transportName);
             bill.setVehicleNo(temp.getVehicleNo());
-            bill.setWeekday_trip(temp.getLst_trips());
+            bill.setWeekday_trip(temp.getIncentive_trips());
             bill.setWeekday_amount(BigDecimal.valueOf(weekdayAmount));
             bill.setSunday_amount(BigDecimal.valueOf(sundayAmount));
             bill.setSunday_trip(sundayTrips);
-            bill.setTotal_trips(temp.getLst_trips() + sundayTrips);
-            bill.setWeekday_ton(temp.getLst_ton());
+            bill.setTotal_trips(temp.getIncentive_trips() + sundayTrips);
+            bill.setWeekday_ton(temp.getIncentive_ton());
             bill.setSunday_ton(sundayTons);
-            bill.setTotal_ton(temp.getLst_ton() + sundayTons);
+            bill.setTotal_ton(temp.getIncentive_ton() + sundayTons);
 
             bill.setTotal_amount(BigDecimal.valueOf(totalAmount));
 

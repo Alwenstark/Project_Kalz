@@ -18,7 +18,7 @@ import java.math.BigDecimal;
 @Setter
 @Table(
         name = "calculation",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"vehicle_no", "billDate", "week"})
+        uniqueConstraints = @UniqueConstraint(columnNames = {"vehicle_no", "billDate", "week","trip_type"})
 )
 public class Calculation {
 
@@ -68,6 +68,7 @@ public class Calculation {
     @Column(name = "sunday_trip", nullable = false)
     private double sunday_trip;
 
+    @Column(name = "trip_type",nullable = false)
     @Enumerated(EnumType.STRING)
     private TripType tripType;
 }
